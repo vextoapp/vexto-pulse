@@ -29,3 +29,12 @@ test('parseVisits sums a host that appears twice on one day', () => {
   const json = { data: { viewer: { accounts: [{ rumPageloadEventsAdaptiveGroups: [row(2, 'a.vexto.app'), row(3, 'A.vexto.app.')] }] } } };
   assert.deepEqual(parseVisits(json).get('a.vexto.app'), [{ day: '2026-11-28', visits: 5 }]);
 });
+
+test('parseVisits rounds fractional visit estimates', () => {
+  const json = { data: { viewer: { accounts: [{ rumPageloadEventsAdaptiveGroups: [{ sum: { visits: 12.6 }, dimensions: { date: '2026-11-28', requestHost: 'a.vexto.app' } }] }] } } };
+  assert.deepEqual(parseVisits(json).get('a.vexto.app'), [{ day: '2026-11-28', visits: 13 }]);
+});
+
+test('parseVisits throws when the account is not found', () => {
+  assert.throws(() => parseVisits({ data: { viewer: { accounts: [] } }, errors: null }), /Cloudflare: account not found/);
+});

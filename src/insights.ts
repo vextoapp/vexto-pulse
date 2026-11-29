@@ -60,8 +60,12 @@ try {
       console.log(`Cloudflare: ${matched} of ${apps.length} apps reporting visits`);
     } catch (err) {
       if (db.isTransaction) db.exec('ROLLBACK');
-      recordRun(db, 'cloudflare', ts, message(err));
       console.log(`Cloudflare: failed: ${message(err)}`);
+      try {
+        recordRun(db, 'cloudflare', ts, message(err));
+      } catch (e) {
+        console.log(`Cloudflare: couldn't record the failure: ${message(e)}`);
+      }
     }
   }
 
@@ -70,15 +74,19 @@ try {
   if (!ghToken) {
     console.log('GitHub: skipped (no GITHUB_TOKEN)');
   } else {
-    const linked = apps.filter((a) => a.repo);
-    let read = 0;
-    for (const app of linked) {
-      const r = await fetchLastCommit(ghToken, app.repo!);
-      storeCommit(db, app.name, r, ts);
-      if (r.error) console.log(`${app.name}: GitHub failed: ${r.error}`);
-      else read++;
+    try {
+      const linked = apps.filter((a) => a.repo);
+      let read = 0;
+      for (const app of linked) {
+        const r = await fetchLastCommit(ghToken, app.repo!);
+        storeCommit(db, app.name, r, ts);
+        if (r.error) console.log(`${app.name}: GitHub failed: ${r.error}`);
+        else read++;
+      }
+      console.log(`GitHub: ${read} of ${linked.length} repos read`);
+    } catch (err) {
+      console.log(`GitHub: failed: ${message(err)}`);
     }
-    console.log(`GitHub: ${read} of ${linked.length} repos read`);
   }
 
   // PageSpeed

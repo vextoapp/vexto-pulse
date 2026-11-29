@@ -22,8 +22,11 @@ export const normalHost = (host: string) => host.toLowerCase().replace(/\.$/, ''
 export function parseVisits(json: unknown): Map<string, DayVisits[]> {
   const { data, errors } = json as Response;
   if (errors?.length) throw new Error(`Cloudflare: ${errors[0].message ?? 'query failed'}`);
+  // A wrong account ID comes back as no accounts, not an error. Treat it as a failed read.
+  const account = data?.viewer?.accounts?.[0];
+  if (!account) throw new Error('Cloudflare: account not found (check CF_ACCOUNT_ID)');
   const byHost = new Map<string, Map<string, number>>();
-  for (const r of data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups ?? []) {
+  for (const r of account.rumPageloadEventsAdaptiveGroups ?? []) {
     const host = r.dimensions?.requestHost;
     const day = r.dimensions?.date;
     if (!host || !day) continue;
@@ -34,7 +37,8 @@ export function parseVisits(json: unknown): Map<string, DayVisits[]> {
   }
   const out = new Map<string, DayVisits[]>();
   for (const [host, days] of byHost) {
-    out.set(host, [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, visits]) => ({ day, visits })));
+    // Visits are sampled estimates; round so they fit the integer column.
+    out.set(host, [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, visits]) => ({ day, visits: Math.round(visits) })));
   }
   return out;
 }
