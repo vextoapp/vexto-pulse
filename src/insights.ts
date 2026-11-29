@@ -1,9 +1,13 @@
-// One daily run: Sentry error counts every run, PageSpeed scores weekly (failed apps are retried daily).
+// One daily run: Sentry error counts, Cloudflare visits and GitHub last commits every run,
+// PageSpeed scores weekly (failed apps are retried daily).
 // Run at 04:30 by the systemd timer (deploy/vexto-pulse-insights.timer). Secrets come from env.
 import { loadApps } from './config.ts';
 import { openDb } from './db.ts';
 import { failedApps, pagespeedDue, runPagespeed } from './pagespeed.ts';
 import { fetchSentryDaily, sentrySlug } from './sentry.ts';
+import { fetchVisits } from './cloudflare.ts';
+import { fetchLastCommit } from './github.ts';
+import { WINDOW_DAYS, recordRun, storeCommit, storeVisits, utcDay } from './usage.ts';
 
 const apps = loadApps();
 const db = openDb();
@@ -39,6 +43,42 @@ try {
       if (db.isTransaction) db.exec('ROLLBACK');
       console.log(`Sentry: failed: ${message(err)}`);
     }
+  }
+
+  // Cloudflare Web Analytics: visits per app for the 28 full UTC days ending yesterday.
+  const cfToken = process.env.CF_API_TOKEN;
+  const cfAccount = process.env.CF_ACCOUNT_ID;
+  if (!cfToken || !cfAccount) {
+    console.log('Cloudflare: skipped (no CF_API_TOKEN or CF_ACCOUNT_ID)');
+  } else {
+    try {
+      const visits = await fetchVisits(cfToken, cfAccount, utcDay(ts - WINDOW_DAYS * 86_400_000), utcDay(ts - 86_400_000));
+      db.exec('BEGIN');
+      const matched = storeVisits(db, apps, visits);
+      recordRun(db, 'cloudflare', ts, null);
+      db.exec('COMMIT');
+      console.log(`Cloudflare: ${matched} of ${apps.length} apps reporting visits`);
+    } catch (err) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      recordRun(db, 'cloudflare', ts, message(err));
+      console.log(`Cloudflare: failed: ${message(err)}`);
+    }
+  }
+
+  // GitHub: the last commit of each app that names its repo. One request at a time.
+  const ghToken = process.env.GITHUB_TOKEN;
+  if (!ghToken) {
+    console.log('GitHub: skipped (no GITHUB_TOKEN)');
+  } else {
+    const linked = apps.filter((a) => a.repo);
+    let read = 0;
+    for (const app of linked) {
+      const r = await fetchLastCommit(ghToken, app.repo!);
+      storeCommit(db, app.name, r, ts);
+      if (r.error) console.log(`${app.name}: GitHub failed: ${r.error}`);
+      else read++;
+    }
+    console.log(`GitHub: ${read} of ${linked.length} repos read`);
   }
 
   // PageSpeed

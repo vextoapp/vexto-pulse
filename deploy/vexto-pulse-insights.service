@@ -1,5 +1,6 @@
-# Vexto Pulse insights: Sentry error counts daily, PageSpeed scores weekly. Started by vexto-pulse-insights.timer.
-# Secrets (PAGESPEED_KEY, SENTRY_TOKEN) live in /etc/vexto-pulse/env, root-owned, mode 600.
+# Vexto Pulse insights: Sentry errors, Cloudflare visits and GitHub last commits daily, PageSpeed weekly.
+# Started by vexto-pulse-insights.timer. Secrets (PAGESPEED_KEY, SENTRY_TOKEN, CF_API_TOKEN, CF_ACCOUNT_ID,
+# GITHUB_TOKEN) live in /etc/vexto-pulse/env, root-owned, mode 600.
 [Unit]
 Description=Vexto Pulse insights (one run)
 After=network-online.target
