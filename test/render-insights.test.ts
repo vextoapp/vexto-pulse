@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { renderInsights, type WeekView } from '../src/render-insights.ts';
 import type { InsightRow } from '../src/insights-model.ts';
 import type { Digest, Issue } from '../src/digest-model.ts';
+import type { Usage } from '../src/usage.ts';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 const good = { performance: 95, accessibility: 95, best_practices: 100, seo: 100 };
@@ -20,7 +21,8 @@ const digest = (over: Partial<Digest> = {}): Digest => ({
 const view = (latest: Digest | null, over: Partial<WeekView> = {}): WeekView => ({
   latest, shown: latest, weeks: latest ? [{ key: latest.week, label: latest.label }] : [], selected: latest?.week ?? null, sendError: null, ...over,
 });
-const page = (rows: InsightRow[], w: WeekView) => renderInsights({ generated_at: NOW, rows }, w);
+const noUsage = (n: number): Usage => ({ total: n, reporting: 0, ready: 0, paused: null, apps: [] });
+const page = (rows: InsightRow[], w: WeekView, usage = noUsage(rows.length)) => renderInsights({ generated_at: NOW, rows, usage }, w);
 const eclipsend = row({ name: 'EclipSend', url: 'https://eclipsend.vexto.app', scores: { ...good, accessibility: 84 } });
 const focusWeek = digest({ focus: a11y('EclipSend', 84), attention: [a11y('EclipSend', 84)] });
 

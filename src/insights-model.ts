@@ -3,6 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
 import type { Scores } from './pagespeed.ts';
+import { type Usage, getUsage } from './usage.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -20,7 +21,7 @@ export type InsightRow = {
   reasons: string[];
 };
 
-export type Insights = { generated_at: number; rows: InsightRow[] };
+export type Insights = { generated_at: number; rows: InsightRow[]; usage: Usage };
 
 export function getInsights(db: DatabaseSync, apps: App[], now = Date.now()): Insights {
   const uptimeQ = db.prepare('SELECT sum(ok) * 100.0 / nullif(count(*), 0) AS u FROM checks WHERE app = ? AND ts >= ?');
@@ -69,7 +70,7 @@ export function getInsights(db: DatabaseSync, apps: App[], now = Date.now()): In
   });
 
   rows.sort((a, b) => Number(b.reasons.length > 0) - Number(a.reasons.length > 0) || a.name.localeCompare(b.name));
-  return { generated_at: now, rows };
+  return { generated_at: now, rows, usage: getUsage(db, apps, now) };
 }
 
 function toScores(r: Record<string, unknown>): Scores {

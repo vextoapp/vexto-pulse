@@ -106,3 +106,10 @@ test('previous skips failed runs', () => {
   const [row] = getInsights(db, [app('A')], NOW).rows;
   assert.equal(row.previous?.performance, 44);
 });
+
+test('getInsights carries the usage calls for every app', () => {
+  const { db } = setup();
+  const { usage } = getInsights(db, [app('A'), app('B')], NOW);
+  assert.equal(usage.total, 2);
+  assert.deepEqual(usage.apps.map((u) => u.state), ['none', 'none']);
+});

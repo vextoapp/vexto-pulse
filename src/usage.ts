@@ -1,0 +1,107 @@
+// Retire, grow or keep updating: one monthly-style call per app, from Cloudflare visits and the
+// last GitHub commit. Pulse only suggests; it never acts. Thresholds live here so they're easy to revisit.
+import type { DatabaseSync } from 'node:sqlite';
+import type { App } from './config.ts';
+import { type DayVisits, normalHost } from './cloudflare.ts';
+import type { CommitResult } from './github.ts';
+
+const DAY_MS = 86_400_000;
+export const WINDOW_DAYS = 28; // visits are summed over the 28 full UTC days ending yesterday
+export const RETIRE_BELOW = 50; // visits in the window
+export const GROW_AT = 200; // visits in the window
+export const STALE_COMMIT_DAYS = 90; // "untouched" means no commit for longer than this
+export const STOPPED_DAYS = 14; // reported before, nothing this recently: check the snippet
+export const STALE_RUN_DAYS = 3; // Cloudflare unread this long: hold every call
+
+export type Call = 'grow' | 'keep' | 'retire';
+export type AppUsage = {
+  app: string;
+  state: 'none' | 'collecting' | 'stopped' | 'ready';
+  visits28: number;
+  committed_at: number | null;
+  call: Call | null;
+};
+export type Usage = {
+  total: number;
+  reporting: number;
+  ready: number;
+  paused: { ok_at: number | null; error: string | null } | null; // set: the numbers are too old for calls
+  apps: AppUsage[];
+};
+
+export const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+export function usageCall(visits28: number, committedAt: number | null, now: number): Call | null {
+  if (visits28 >= GROW_AT) return 'grow';
+  if (committedAt == null || now - committedAt <= STALE_COMMIT_DAYS * DAY_MS) return null;
+  return visits28 >= RETIRE_BELOW ? 'keep' : 'retire';
+}
+
+// Upserts each app's days and returns how many apps matched a reported host.
+export function storeVisits(db: DatabaseSync, apps: App[], visits: Map<string, DayVisits[]>): number {
+  const upsert = db.prepare(
+    'INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?) ON CONFLICT (app, day) DO UPDATE SET visits = excluded.visits',
+  );
+  let matched = 0;
+  for (const app of apps) {
+    const days = visits.get(normalHost(new URL(app.url).host));
+    if (!days) continue;
+    matched++;
+    for (const d of days) upsert.run(app.name, d.day, d.visits);
+  }
+  return matched;
+}
+
+// A failed read keeps the last known date, so one bad day doesn't erase it.
+export function storeCommit(db: DatabaseSync, app: string, r: CommitResult, ts: number): void {
+  db.prepare(`
+    INSERT INTO last_commit (app, committed_at, checked_at, error) VALUES (?, ?, ?, ?)
+    ON CONFLICT (app) DO UPDATE SET
+      committed_at = CASE WHEN excluded.error IS NULL THEN excluded.committed_at ELSE last_commit.committed_at END,
+      checked_at = excluded.checked_at, error = excluded.error
+  `).run(app, r.committed_at, ts, r.error);
+}
+
+// error null: a successful read at ts. Otherwise the last successful time is kept.
+export function recordRun(db: DatabaseSync, source: string, ts: number, error: string | null): void {
+  db.prepare(`
+    INSERT INTO job_runs (source, ok_at, error) VALUES (?, ?, ?)
+    ON CONFLICT (source) DO UPDATE SET
+      ok_at = CASE WHEN excluded.error IS NULL THEN excluded.ok_at ELSE job_runs.ok_at END, error = excluded.error
+  `).run(source, error == null ? ts : null, error);
+}
+
+export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
+  const run = db.prepare("SELECT ok_at, error FROM job_runs WHERE source = 'cloudflare'").get();
+  const okAt = (run?.ok_at as number | null | undefined) ?? null;
+  const paused = okAt == null || okAt < now - STALE_RUN_DAYS * DAY_MS ? { ok_at: okAt, error: (run?.error as string | null | undefined) ?? null } : null;
+
+  const visitsQ = db.prepare(`
+    SELECT min(day) AS first, max(day) AS last,
+      sum(CASE WHEN day BETWEEN :from AND :to THEN visits ELSE 0 END) AS v
+    FROM visits_daily WHERE app = :app
+  `);
+  const commitQ = db.prepare('SELECT committed_at FROM last_commit WHERE app = ?');
+  const from = utcDay(now - WINDOW_DAYS * DAY_MS);
+  const to = utcDay(now - DAY_MS);
+  const recent = utcDay(now - STOPPED_DAYS * DAY_MS);
+
+  const out = apps.map((app): AppUsage => {
+    const r = visitsQ.get({ app: app.name, from, to })!;
+    const first = r.first as string | null;
+    const last = r.last as string | null;
+    const visits28 = (r.v as number | null) ?? 0;
+    const committed_at = (commitQ.get(app.name)?.committed_at as number | null | undefined) ?? null;
+    const state: AppUsage['state'] = !first ? 'none' : last! < recent ? 'stopped' : first > from ? 'collecting' : 'ready';
+    const call = state === 'ready' && !paused ? usageCall(visits28, committed_at, now) : null;
+    return { app: app.name, state, visits28, committed_at, call };
+  });
+
+  return {
+    total: apps.length,
+    reporting: out.filter((a) => a.state !== 'none').length,
+    ready: out.filter((a) => a.state === 'ready').length,
+    paused,
+    apps: out,
+  };
+}
