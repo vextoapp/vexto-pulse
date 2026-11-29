@@ -140,7 +140,7 @@ const CALLS: { id: Call; dot: string; title: string; blurb: string }[] = [
   { id: 'retire', dot: 'bg-n', title: 'Retire', blurb: 'Barely visited and untouched for 3 months.' },
 ];
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-AU')} ${n === 1 ? one : many}`;
 
 function commitAge(at: number | null, note: string | null, now: number): string {
   if (at == null) return esc(note ?? 'no commit date');
@@ -156,7 +156,7 @@ function usageSection(u: Usage, now: number): string {
     body = `<div class="card soon">
       <h3>Visit numbers are out of date</h3>
       <p>${u.paused.ok_at ? `Pulse last read Cloudflare ${time(u.paused.ok_at)}.` : 'Pulse hasn’t read Cloudflare successfully yet.'} Calls are paused so a gap doesn’t look like nobody visiting.</p>
-      ${u.paused.error ? `<p class="small">Latest error: ${esc(u.paused.error)}</p>` : ''}
+      ${u.paused.error ? `<p class="small">Latest error: ${esc(u.paused.error)}. Check CF_API_TOKEN and CF_ACCOUNT_ID in /etc/vexto-pulse/env.</p>` : ''}
     </div>`;
   } else if (u.ready === 0 || u.paused) {
     const share = u.total ? Math.round((u.reporting / u.total) * 100) : 0;

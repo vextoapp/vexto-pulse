@@ -122,6 +122,7 @@ test('the usage card shows calls in group order with numbers', () => {
   assert.match(html, /<b>Kata<\/b> 412 visits in 4 weeks, last commit 12 days ago/);
   assert.match(html, /<b>Basil<\/b> 96 visits in 4 weeks, last commit 4 months ago/);
   assert.match(html, /<b>Mulch<\/b> 12 visits in 4 weeks, no repo linked/);
+  assert.match(page([row({})], view(null), usage([use('Big', { visits28: 1200, call: 'grow' })])), /<b>Big<\/b> 1,200 visits/);
   assert.match(html, /1 more app has no call\. 1 isn’t reporting visits yet\./);
 });
 
@@ -129,7 +130,7 @@ test('paused usage says the numbers are out of date and shows no calls', () => {
   const u = usage([use('Kata', { visits28: 412 })], { paused: { ok_at: NOW - 5 * DAY, error: 'HTTP 403' } });
   const html = page([row({})], view(null), u);
   assert.match(html, /Visit numbers are out of date/);
-  assert.match(html, /HTTP 403/);
+  assert.match(html, /HTTP 403\. Check CF_API_TOKEN and CF_ACCOUNT_ID in \/etc\/vexto-pulse\/env\./);
   assert.doesNotMatch(html, /class="call"/);
 });
 
