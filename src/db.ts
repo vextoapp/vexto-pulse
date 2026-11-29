@@ -73,6 +73,29 @@ export function openDb(path = process.env.PULSE_DB ?? 'data/pulse.db'): Database
       errors INTEGER NOT NULL,
       PRIMARY KEY (app, day)
     ) STRICT;
+
+    -- Cloudflare Web Analytics visits per app per UTC day. Days with no visits have no row.
+    CREATE TABLE IF NOT EXISTS visits_daily (
+      app    TEXT NOT NULL,
+      day    TEXT NOT NULL,
+      visits INTEGER NOT NULL,
+      PRIMARY KEY (app, day)
+    ) STRICT;
+
+    -- Last GitHub commit per app with a repo. A failed read keeps committed_at and sets error.
+    CREATE TABLE IF NOT EXISTS last_commit (
+      app          TEXT PRIMARY KEY,
+      committed_at INTEGER,
+      checked_at   INTEGER NOT NULL,
+      error        TEXT
+    ) STRICT;
+
+    -- Last successful read per outside source (ok_at), and the latest error if the last read failed.
+    CREATE TABLE IF NOT EXISTS job_runs (
+      source TEXT PRIMARY KEY,
+      ok_at  INTEGER,
+      error  TEXT
+    ) STRICT;
   `);
   return db;
 }

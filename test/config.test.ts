@@ -23,3 +23,14 @@ test('loadApps rejects an app without a description', () => {
 test('the real apps.json loads', () => {
   assert.ok(loadApps('apps.json').length > 0);
 });
+
+test('loadApps keeps an optional repo', () => {
+  const app = { name: 'A', url: 'https://a.vexto.app', category: 'Family', description: 'Does A', repo: 'a-app' };
+  assert.deepEqual(loadApps(write([app])), [app]);
+});
+
+test('loadApps rejects a repo that is not a non-empty string', () => {
+  const base = { name: 'A', url: 'https://a.vexto.app', category: 'Family', description: 'Does A' };
+  assert.throws(() => loadApps(write([{ ...base, repo: 5 }])), /repo/);
+  assert.throws(() => loadApps(write([{ ...base, repo: '' }])), /repo/);
+});
