@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderInsights, type WeekView } from '../src/render-insights.ts';
 import type { InsightRow } from '../src/insights-model.ts';
 import type { Digest, Issue } from '../src/digest-model.ts';
-import type { Usage } from '../src/usage.ts';
+import type { AppUsage, Usage } from '../src/usage.ts';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 const good = { performance: 95, accessibility: 95, best_practices: 100, seo: 100 };
@@ -94,8 +94,62 @@ test('missing scores show a dash and a note', () => {
   assert.match(html, /PageSpeed hasn&#39;t run yet/);
 });
 
-test('retire and grow is a placeholder that counts apps', () => {
-  assert.match(page([row({ name: 'A' }), row({ name: 'B' })], view(null)), /0 of 2 apps reporting visits/);
+const DAY = 86_400_000;
+const use = (app: string, over: Partial<AppUsage> = {}): AppUsage => ({ app, state: 'ready', visits28: 0, committed_at: null, call: null, ...over });
+const usage = (apps: AppUsage[], over: Partial<Usage> = {}): Usage => ({
+  total: 26, reporting: apps.filter((a) => a.state !== 'none').length, ready: apps.filter((a) => a.state === 'ready').length, paused: null, apps, ...over,
+});
+
+test('the usage card without ready apps keeps the honest placeholder', () => {
+  const u = usage([use('A', { state: 'collecting' }), use('B', { state: 'collecting' }), use('C', { state: 'stopped' }), use('D', { state: 'none' })]);
+  const html = page([row({})], view(null), u);
+  assert.match(html, /3 of 26 apps reporting visits\. Calls start once an app has 4 weeks of visits\./);
+  assert.match(html, /class="fill" style="width:12%"/);
+  assert.doesNotMatch(html, /class="call"/);
+});
+
+test('the usage card shows calls in group order with numbers', () => {
+  const u = usage([
+    use('Mulch', { visits28: 12, call: 'retire' }),
+    use('Kata', { visits28: 412, committed_at: NOW - 12 * DAY, call: 'grow' }),
+    use('Basil', { visits28: 96, committed_at: NOW - 120 * DAY, call: 'keep' }),
+    use('Luna', { visits28: 20 }),
+    use('Gone', { state: 'none' }),
+  ]);
+  const html = page([row({})], view(null), u);
+  const at = (s: string) => html.indexOf(s);
+  assert.ok(at('<i class="bg-g"></i>Grow') > 0 && at('<i class="bg-g"></i>Grow') < at('Keep updating <span>') && at('Keep updating <span>') < at('Retire <span>'));
+  assert.match(html, /<b>Kata<\/b> 412 visits in 4 weeks, last commit 12 days ago/);
+  assert.match(html, /<b>Basil<\/b> 96 visits in 4 weeks, last commit 4 months ago/);
+  assert.match(html, /<b>Mulch<\/b> 12 visits in 4 weeks, no repo linked/);
+  assert.match(html, /1 more app has no call\. 1 isn’t reporting visits yet\./);
+});
+
+test('paused usage says the numbers are out of date and shows no calls', () => {
+  const u = usage([use('Kata', { visits28: 412 })], { paused: { ok_at: NOW - 5 * DAY, error: 'HTTP 403' } });
+  const html = page([row({})], view(null), u);
+  assert.match(html, /Visit numbers are out of date/);
+  assert.match(html, /HTTP 403/);
+  assert.doesNotMatch(html, /class="call"/);
+});
+
+test('before Cloudflare has ever been read, the card is the placeholder, not out of date', () => {
+  const html = page([row({})], view(null), usage([use('A', { state: 'none' })], { paused: { ok_at: null, error: null } }));
+  assert.match(html, /0 of 26 apps reporting visits/);
+  assert.doesNotMatch(html, /out of date/);
+});
+
+test('stopped apps are named in the footer', () => {
+  const u = usage([use('Kata', { visits28: 412, call: 'grow' }), use('Luna', { state: 'stopped' }), use('Mulch', { state: 'stopped' })]);
+  assert.match(page([row({})], view(null), u), /2 stopped reporting, so check their analytics snippet: Luna, Mulch\./);
+});
+
+test('app names in the usage card are escaped', () => {
+  const u = usage([use('<b>x', { visits28: 300, call: 'grow' }), use('<i>y', { state: 'stopped' })]);
+  const html = page([row({})], view(null), u);
+  assert.match(html, /<b>&lt;b&gt;x<\/b>/);
+  assert.match(html, /&lt;i&gt;y/);
+  assert.doesNotMatch(html, /<i>y/);
 });
 
 test('the page speaks to you, never as I', () => {

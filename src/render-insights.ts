@@ -5,6 +5,7 @@ import type { Insights } from './insights-model.ts';
 import { type AppStep, type Group, focusGuide, nextSteps, pageFocus } from './next-step.ts';
 import { DIGEST_CSS, digestSection } from './render-digest.ts';
 import { HEAD_ICONS, TOKENS_CSS, esc, pct, time } from './render.ts';
+import type { AppUsage, Call, Usage } from './usage.ts';
 
 // latest: the newest digest, which drives the headline, focus and next steps.
 // shown: the week picked in "How the week went" (the newest unless ?week= says otherwise).
@@ -81,15 +82,7 @@ ${HEAD_ICONS}
     ${GROUPS.map((g) => group(g, steps.filter((s) => s.group === g.id))).join('')}
   </section>
 
-  <section aria-labelledby="soon-h">
-    <h2 id="soon-h">Retire, grow or keep updating</h2>
-    <div class="card soon">
-      <h3>Not enough data to call this yet</h3>
-      <p>To tell you which apps to retire, which to grow and which have gone stale, Pulse needs to know how many people use each app and when you last shipped to it. Add Cloudflare Web Analytics to each app; Pulse will read visits from Cloudflare and your last commit from GitHub.</p>
-      <div class="meter" role="img" aria-label="0 of ${n} apps reporting visits"></div>
-      <p class="small">0 of ${n} apps reporting visits. Calls start after about 4 weeks of data.</p>
-    </div>
-  </section>
+  ${usageSection(i.usage, i.generated_at)}
 
   <section aria-labelledby="ref-h">
     <h2 id="ref-h">Reference</h2>
@@ -141,6 +134,63 @@ function appRow({ row: r, step, focus, notes }: AppStep): string {
     <ul class="notes">${notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></details>`;
 }
 
+const CALLS: { id: Call; dot: string; title: string; blurb: string }[] = [
+  { id: 'grow', dot: 'bg-g', title: 'Grow', blurb: 'People use these. Worth more of your time.' },
+  { id: 'keep', dot: 'bg-a', title: 'Keep updating', blurb: 'Used, but untouched for 3 months. Refresh them before they rot.' },
+  { id: 'retire', dot: 'bg-n', title: 'Retire', blurb: 'Barely visited and untouched for 3 months.' },
+];
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function commitAge(at: number | null, now: number): string {
+  if (at == null) return 'no repo linked';
+  const days = Math.max(0, Math.floor((now - at) / 86_400_000));
+  if (days === 0) return 'last commit today';
+  return `last commit ${days < 60 ? plural(days, 'day', 'days') : plural(Math.floor(days / 30), 'month', 'months')} ago`;
+}
+
+function usageSection(u: Usage, now: number): string {
+  let body: string;
+  if (u.paused && (u.paused.ok_at != null || u.paused.error)) {
+    // Calls are held: a few failed reads would otherwise shrink the sums into false Retire calls.
+    body = `<div class="card soon">
+      <h3>Visit numbers are out of date</h3>
+      <p>${u.paused.ok_at ? `Pulse last read Cloudflare ${time(u.paused.ok_at)}.` : 'Pulse hasn’t read Cloudflare successfully yet.'} Calls are paused so a gap doesn’t look like nobody visiting.</p>
+      ${u.paused.error ? `<p class="small">Latest error: ${esc(u.paused.error)}</p>` : ''}
+    </div>`;
+  } else if (u.ready === 0 || u.paused) {
+    const share = u.total ? Math.round((u.reporting / u.total) * 100) : 0;
+    body = `<div class="card soon">
+      <h3>Not enough data to call this yet</h3>
+      <p>Pulse reads visits from Cloudflare Web Analytics and your last commit from GitHub. An app gets a call once it has 4 weeks of visits.</p>
+      <div class="meter" role="img" aria-label="${u.reporting} of ${u.total} apps reporting visits"><span class="fill" style="width:${share}%"></span></div>
+      <p class="small">${u.reporting} of ${u.total} apps reporting visits. Calls start once an app has 4 weeks of visits.</p>
+    </div>`;
+  } else {
+    const groups = CALLS.map((c) => {
+      const apps = u.apps.filter((a) => a.call === c.id).sort((a, b) => (c.id === 'grow' ? b.visits28 - a.visits28 : a.visits28 - b.visits28));
+      if (!apps.length) return '';
+      return `<div class="call"><h3><i class="${c.dot}"></i>${c.title} <span>${apps.length}</span></h3><p>${c.blurb}</p>
+        <ul>${apps.map((a) => `<li><b>${esc(a.app)}</b> ${plural(a.visits28, 'visit', 'visits')} in 4 weeks, ${commitAge(a.committed_at, now)}</li>`).join('')}</ul></div>`;
+    }).join('');
+    const count = (s: AppUsage['state']) => u.apps.filter((a) => a.state === s);
+    const quiet = u.apps.filter((a) => !a.call && (a.state === 'ready' || a.state === 'collecting')).length;
+    const stopped = count('stopped');
+    const none = count('none').length;
+    const foot = [
+      quiet ? `${plural(quiet, 'more app has', 'more apps have')} no call.` : '',
+      none ? `${none} ${none === 1 ? 'isn’t' : 'aren’t'} reporting visits yet.` : '',
+      stopped.length ? `${stopped.length} stopped reporting, so check ${stopped.length === 1 ? 'its' : 'their'} analytics snippet: ${stopped.map((a) => esc(a.app)).join(', ')}.` : '',
+    ].filter(Boolean).join(' ');
+    body = `<div class="card calls">${groups || '<p>No app needs a call this month.</p>'}${foot ? `<p class="small">${foot}</p>` : ''}</div>`;
+  }
+  return `<section aria-labelledby="calls-h">
+    <h2 id="calls-h">Retire, grow or keep updating</h2>
+    <p class="lede">A call for each app from its visits over the last 4 weeks and your last commit. Pulse only suggests.</p>
+    ${body}
+  </section>`;
+}
+
 const REFERENCE = `<details>
   <summary>What the numbers mean${ARROW}</summary>
   <div class="more"><dl class="key">
@@ -166,6 +216,19 @@ const REFERENCE = `<details>
       <li><div><strong>Much slower than last week</strong><span class="tag">this week</span><p>Average response at least twice as slow and over 2 seconds.</p></div></li>
     </ol>
     <p class="small">“This week” problems decide whether the week was good, mixed or rough. “Standing” ones become your focus when nothing broke.</p>
+  </div>
+</details>
+<details>
+  <summary>How Pulse makes these calls${ARROW}</summary>
+  <div class="more">
+    <ul class="notes">
+      <li><strong>Grow:</strong> 200 or more visits in the last 4 weeks.</li>
+      <li><strong>Keep updating:</strong> 50 to 199 visits, and no commit for 90 days.</li>
+      <li><strong>Retire:</strong> fewer than 50 visits, and no commit for 90 days.</li>
+      <li>An app needs 4 full weeks of visits before it gets a call. One with no visits for 2 weeks is flagged to check its snippet instead.</li>
+      <li>If Pulse hasn’t read Cloudflare for 3 days, every call is paused, so a gap never looks like nobody visiting.</li>
+      <li>Visits are Cloudflare’s estimates and include your own. Pulse never acts on a call.</li>
+    </ul>
   </div>
 </details>`;
 
@@ -241,6 +304,19 @@ details[open]>summary .arrow{transform:rotate(180deg)}
 .soon p{font-size:.88rem;color:var(--sub);margin-top:.35rem}
 .meter{margin-top:.8rem;height:6px;border-radius:999px;background:var(--empty)}
 .soon .small{margin-top:.4rem}
+.meter .fill{display:block;height:100%;border-radius:inherit;background:var(--ok)}
+.calls{padding:1.1rem 1.2rem}
+.call+.call{margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--line)}
+.call h3{font-size:.92rem;font-weight:500;display:flex;align-items:center;gap:.5rem}
+.call h3 i{width:8px;height:8px;border-radius:50%}
+.call h3 span{color:var(--faint);font-weight:400}
+.call p{font-size:.85rem;color:var(--sub);margin-top:.2rem}
+.call ul{margin-top:.55rem;display:grid;gap:.3rem;font-size:.9rem;color:var(--sub)}
+.call b{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.calls>p{font-size:.9rem;color:var(--sub)}
+.calls>.small{margin-top:1rem}
+.bg-n{background:var(--faint)}
+.notes strong{color:var(--ink);font-weight:500}
 .ref summary{grid-template-columns:minmax(0,1fr) auto;font-weight:500;font-size:.92rem}
 .key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1.5rem;margin:0}
 .key dt{font-weight:500;font-size:.88rem}
