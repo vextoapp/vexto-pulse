@@ -5,7 +5,7 @@ import type { Insights } from './insights-model.ts';
 import { type AppStep, type Group, focusGuide, nextSteps, pageFocus } from './next-step.ts';
 import { DIGEST_CSS, digestSection } from './render-digest.ts';
 import { HEAD_ICONS, TOKENS_CSS, esc, pct, time } from './render.ts';
-import type { AppUsage, Call, Usage } from './usage.ts';
+import type { Call, Usage } from './usage.ts';
 
 // latest: the newest digest, which drives the headline, focus and next steps.
 // shown: the week picked in "How the week went" (the newest unless ?week= says otherwise).
@@ -173,10 +173,9 @@ function usageSection(u: Usage, now: number): string {
       return `<div class="call"><h3><i class="${c.dot}"></i>${c.title} <span>${apps.length}</span></h3><p>${c.blurb}</p>
         <ul>${apps.map((a) => `<li><b>${esc(a.app)}</b> ${plural(a.visits28, 'visit', 'visits')} in 4 weeks, ${commitAge(a.committed_at, a.commit_note, now)}</li>`).join('')}</ul></div>`;
     }).join('');
-    const count = (s: AppUsage['state']) => u.apps.filter((a) => a.state === s);
     const quiet = u.apps.filter((a) => !a.call && (a.state === 'ready' || a.state === 'collecting')).length;
-    const stopped = count('stopped');
-    const none = count('none').length;
+    const stopped = u.apps.filter((a) => a.state === 'stopped');
+    const none = u.apps.filter((a) => a.state === 'none').length;
     const foot = [
       quiet ? `${plural(quiet, 'more app has', 'more apps have')} no call.` : '',
       none ? `${none} ${none === 1 ? 'isn’t' : 'aren’t'} reporting visits yet.` : '',

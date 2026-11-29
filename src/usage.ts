@@ -107,7 +107,11 @@ export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
     const last = r.last as string | null;
     const visits28 = (r.v as number | null) ?? 0;
     const { at: committed_at, note: commit_note } = commit(app);
-    const state: AppUsage['state'] = !first ? 'none' : last! < recent ? 'stopped' : first > from ? 'collecting' : 'ready';
+    let state: AppUsage['state'];
+    if (!first) state = 'none';
+    else if (last! < recent) state = 'stopped';
+    else if (first > from) state = 'collecting';
+    else state = 'ready';
     const call = state === 'ready' && !paused ? usageCall(visits28, committed_at, now) : null;
     return { app: app.name, state, visits28, committed_at, commit_note, call };
   });

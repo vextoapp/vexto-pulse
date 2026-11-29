@@ -27,9 +27,10 @@ export function parseVisits(json: unknown): Map<string, DayVisits[]> {
     const host = r.dimensions?.requestHost;
     const day = r.dimensions?.date;
     if (!host || !day) continue;
-    const days = byHost.get(normalHost(host)) ?? new Map<string, number>();
+    const key = normalHost(host);
+    const days = byHost.get(key) ?? new Map<string, number>();
     days.set(day, (days.get(day) ?? 0) + (r.sum?.visits ?? 0));
-    byHost.set(normalHost(host), days);
+    byHost.set(key, days);
   }
   const out = new Map<string, DayVisits[]>();
   for (const [host, days] of byHost) {
