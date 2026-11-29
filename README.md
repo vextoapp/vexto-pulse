@@ -48,7 +48,7 @@ Add an entry to `apps.json`, commit and push, then run `./deploy.sh` on the Pi.
 { "name": "Stackmark", "url": "https://stackmark.dev", "category": "Flagship products", "description": "A searchable directory of AI building blocks" }
 ```
 
-`name` must be unique. It's the key the checks are stored under, so renaming an app starts a fresh history.
+`name` must be unique. It's the key the checks are stored under, so renaming an app starts a fresh history. `repo` is optional: the app's GitHub repository name under `vextoapp`, used for its last-commit date (see [Insights](#insights-v2)).
 
 ## Raspberry Pi setup
 
@@ -143,14 +143,19 @@ A private page at `/insights` is your owner view. It talks to you and says what 
   - **Healthy:** nothing to do.
 
   Open an app to see its uptime, the four PageSpeed scores and errors, plus short notes. The notes cover uptime between 99% and 99.5%, speed under 80, best practices or SEO under 100, and missing or failed PageSpeed. They never change the focus.
-- **Retire, grow or keep updating:** a placeholder until Pulse reads visits (Cloudflare Web Analytics) and last commits (GitHub).
+- **Retire, grow or keep updating:** a call for each app from its Cloudflare Web Analytics visits over the last 4 full weeks and its last GitHub commit:
+  - **Grow:** 200 or more visits.
+  - **Keep updating:** 50 to 199 visits, and no commit for 90 days.
+  - **Retire:** fewer than 50 visits, and no commit for 90 days.
+
+  An app needs 4 full weeks of visits before it gets a call. One that reported before but has had no visits for 2 weeks is flagged to check its snippet. If Cloudflare hasn't been read for 3 days, every call is paused. These calls never touch the weekly email or the focus. The thresholds are constants at the top of `src/usage.ts`.
 - **Reference:** what each number means, and the focus rules.
 
 The older "reasons" list still feeds the Fix group before a digest exists. An app has a reason when it has any errors this week, performance below 50, accessibility below 90, uptime below 99%, or a certificate expiring within 14 days.
 
 Both pages serve the pulse icon as `/favicon.svg` and `/apple-touch-icon.png`, plus a web manifest (`/manifest.webmanifest`), so they can be added to a phone's home screen.
 
-`src/insights.ts` runs daily at 04:30 (`vexto-pulse-insights.timer`). Each run pulls Sentry; PageSpeed runs for every app when the last successful run is 6 or more days old, and in between retries only the apps whose last run failed. Run it by hand with `npm run insights` (set `PULSE_FORCE_PAGESPEED=1` to rerun PageSpeed early).
+`src/insights.ts` runs daily at 04:30 (`vexto-pulse-insights.timer`). Each run pulls Sentry, the last 28 days of Cloudflare visits and the last commit of every app with a `repo`; PageSpeed runs for every app when the last successful run is 6 or more days old, and in between retries only the apps whose last run failed. Run it by hand with `npm run insights` (set `PULSE_FORCE_PAGESPEED=1` to rerun PageSpeed early).
 
 **Secrets.** The job reads them from `/etc/vexto-pulse/env`, owned by root with mode 600:
 
@@ -165,12 +170,19 @@ PAGESPEED_KEY=...
 SENTRY_TOKEN=...
 SENTRY_ORG=vexto-apps
 SENTRY_HOST=de.sentry.io
+CF_API_TOKEN=...
+CF_ACCOUNT_ID=...
+GITHUB_TOKEN=...
 ```
 
 - **PageSpeed key:** Google Cloud console → enable the PageSpeed Insights API → Credentials → create an API key and restrict it to that API.
 - **Sentry token:** Sentry → User settings → Personal tokens, with scopes `org:read` and `project:read` only.
+- **Cloudflare token:** My Profile → API Tokens → Create Token → Custom, with the permission Account → Account Analytics → Read, for your account only. `CF_ACCOUNT_ID` is on the account's overview page. Every app's Web Analytics site must be in this one account.
+- **GitHub token:** Settings → Developer settings → Fine-grained tokens, resource owner `vextoapp`, all repositories, with the permissions Contents: Read and Metadata: Read.
 
 A missing key or token skips that source; the rest still runs.
+
+**Linking visits and commits.** Visits match an app by the hostname of its `url`, so add a Cloudflare Web Analytics site for exactly that hostname, with the manual snippet before `</body>`. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
 
 **Linking Sentry projects.** An app links to the Sentry project whose slug is its name in lower case with apostrophes dropped and spaces and other punctuation turned into hyphens: `PageTurn` → `pageturn`, `Lenny's Product Brain` → `lennys-product-brain`. Apps without a match show "not set up".
 
