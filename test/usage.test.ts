@@ -6,7 +6,7 @@ import { getUsage, recordRun, storeCommit, storeVisits, usageCall } from '../src
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-29T12:00:00Z');
 const day = (offset: number) => new Date(NOW - offset * DAY).toISOString().slice(0, 10);
-const app = (name: string, url = `https://${name.toLowerCase()}.vexto.app`) => ({ name, url, category: 'Test', description: 'Test app' });
+const app = (name: string, url = `https://${name.toLowerCase()}.vexto.app`, repo?: string) => ({ name, url, category: 'Test', description: 'Test app', ...(repo ? { repo } : {}) });
 
 function setup(fresh = true) {
   const db = openDb(':memory:');
@@ -56,7 +56,7 @@ test('a ready app gets its call, and apps with no rows are none', () => {
   seed('A', range(1, 28), 10);
   seed('B', range(1, 30), 1);
   storeCommit(db, 'B', { committed_at: NOW - 100 * DAY, error: null }, NOW);
-  const u = getUsage(db, [app('A'), app('B'), app('C')], NOW);
+  const u = getUsage(db, [app('A'), app('B', undefined, 'b'), app('C')], NOW);
   assert.deepEqual(u.apps.map((x) => [x.app, x.state, x.call]), [['A', 'ready', 'grow'], ['B', 'ready', 'retire'], ['C', 'none', null]]);
   assert.equal(u.apps[1].committed_at, NOW - 100 * DAY);
   assert.deepEqual([u.total, u.reporting, u.ready, u.paused], [3, 2, 2, null]);
@@ -102,4 +102,39 @@ test('getUsage ignores apps not in apps.json', () => {
   const u = getUsage(db, [app('A')], NOW);
   assert.deepEqual(u.apps.map((x) => x.app), ['A']);
   assert.equal(u.reporting, 0);
+});
+
+test('a page viewed 20 hours after the run sums the same 28 stored days', () => {
+  const { db, seed } = setup();
+  seed('A', range(1, 28));
+  const [a] = getUsage(db, [app('A')], NOW + 20 * 3_600_000).apps;
+  assert.equal(a.visits28, 28);
+  assert.equal(a.state, 'ready');
+});
+
+test('a commit date GitHub can no longer read is unknown, so only Grow can fire', () => {
+  const { db, seed } = setup();
+  seed('A', range(1, 30));
+  seed('B', range(1, 30));
+  storeCommit(db, 'A', { committed_at: NOW - 100 * DAY, error: null }, NOW - DAY);
+  storeCommit(db, 'A', { committed_at: null, error: 'HTTP 401' }, NOW);
+  storeCommit(db, 'B', { committed_at: NOW - 100 * DAY, error: null }, NOW - 5 * DAY);
+  const [a, b] = getUsage(db, [app('A', undefined, 'a'), app('B', undefined, 'b')], NOW).apps;
+  assert.deepEqual([a.call, a.committed_at, a.commit_note], [null, null, 'GitHub couldn’t be read (HTTP 401)']);
+  assert.deepEqual([b.call, b.committed_at, b.commit_note], [null, null, 'GitHub not read for 5 days']);
+});
+
+test('an app without a repo ignores an old commit row', () => {
+  const { db, seed } = setup();
+  seed('A', range(1, 30));
+  storeCommit(db, 'A', { committed_at: NOW - 100 * DAY, error: null }, NOW);
+  const [a] = getUsage(db, [app('A')], NOW).apps;
+  assert.deepEqual([a.call, a.committed_at, a.commit_note], [null, null, 'no repo linked']);
+});
+
+test('an empty repo says no commits yet', () => {
+  const { db, seed } = setup();
+  seed('A', range(1, 30));
+  storeCommit(db, 'A', { committed_at: null, error: null }, NOW);
+  assert.equal(getUsage(db, [app('A', undefined, 'a')], NOW).apps[0].commit_note, 'no commits yet');
 });

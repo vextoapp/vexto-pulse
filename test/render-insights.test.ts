@@ -95,7 +95,7 @@ test('missing scores show a dash and a note', () => {
 });
 
 const DAY = 86_400_000;
-const use = (app: string, over: Partial<AppUsage> = {}): AppUsage => ({ app, state: 'ready', visits28: 0, committed_at: null, call: null, ...over });
+const use = (app: string, over: Partial<AppUsage> = {}): AppUsage => ({ app, state: 'ready', visits28: 0, committed_at: null, commit_note: 'no repo linked', call: null, ...over });
 const usage = (apps: AppUsage[], over: Partial<Usage> = {}): Usage => ({
   total: 26, reporting: apps.filter((a) => a.state !== 'none').length, ready: apps.filter((a) => a.state === 'ready').length, paused: null, apps, ...over,
 });

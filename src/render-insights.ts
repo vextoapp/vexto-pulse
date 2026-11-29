@@ -142,8 +142,8 @@ const CALLS: { id: Call; dot: string; title: string; blurb: string }[] = [
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function commitAge(at: number | null, now: number): string {
-  if (at == null) return 'no repo linked';
+function commitAge(at: number | null, note: string | null, now: number): string {
+  if (at == null) return esc(note ?? 'no commit date');
   const days = Math.max(0, Math.floor((now - at) / 86_400_000));
   if (days === 0) return 'last commit today';
   return `last commit ${days < 60 ? plural(days, 'day', 'days') : plural(Math.floor(days / 30), 'month', 'months')} ago`;
@@ -171,7 +171,7 @@ function usageSection(u: Usage, now: number): string {
       const apps = u.apps.filter((a) => a.call === c.id).sort((a, b) => (c.id === 'grow' ? b.visits28 - a.visits28 : a.visits28 - b.visits28));
       if (!apps.length) return '';
       return `<div class="call"><h3><i class="${c.dot}"></i>${c.title} <span>${apps.length}</span></h3><p>${c.blurb}</p>
-        <ul>${apps.map((a) => `<li><b>${esc(a.app)}</b> ${plural(a.visits28, 'visit', 'visits')} in 4 weeks, ${commitAge(a.committed_at, now)}</li>`).join('')}</ul></div>`;
+        <ul>${apps.map((a) => `<li><b>${esc(a.app)}</b> ${plural(a.visits28, 'visit', 'visits')} in 4 weeks, ${commitAge(a.committed_at, a.commit_note, now)}</li>`).join('')}</ul></div>`;
     }).join('');
     const count = (s: AppUsage['state']) => u.apps.filter((a) => a.state === s);
     const quiet = u.apps.filter((a) => !a.call && (a.state === 'ready' || a.state === 'collecting')).length;
@@ -227,6 +227,7 @@ const REFERENCE = `<details>
       <li><strong>Retire:</strong> fewer than 50 visits, and no commit for 90 days.</li>
       <li>An app needs 4 full weeks of visits before it gets a call. One with no visits for 2 weeks is flagged to check its snippet instead.</li>
       <li>If Pulse hasn’t read Cloudflare for 3 days, every call is paused, so a gap never looks like nobody visiting.</li>
+      <li>If GitHub can’t be read for an app, or the app has no repo, its commit date counts as unknown and only Grow can fire.</li>
       <li>Visits are Cloudflare’s estimates and include your own. Pulse never acts on a call.</li>
     </ul>
   </div>

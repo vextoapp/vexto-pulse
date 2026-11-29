@@ -18,7 +18,8 @@ export type AppUsage = {
   app: string;
   state: 'none' | 'collecting' | 'stopped' | 'ready';
   visits28: number;
-  committed_at: number | null;
+  committed_at: number | null; // null when unknown: no repo, empty repo, or GitHub unread
+  commit_note: string | null; // why committed_at is null
   call: Call | null;
 };
 export type Usage = {
@@ -81,20 +82,34 @@ export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
       sum(CASE WHEN day BETWEEN :from AND :to THEN visits ELSE 0 END) AS v
     FROM visits_daily WHERE app = :app
   `);
-  const commitQ = db.prepare('SELECT committed_at FROM last_commit WHERE app = ?');
-  const from = utcDay(now - WINDOW_DAYS * DAY_MS);
-  const to = utcDay(now - DAY_MS);
-  const recent = utcDay(now - STOPPED_DAYS * DAY_MS);
+  const commitQ = db.prepare('SELECT committed_at, checked_at, error FROM last_commit WHERE app = ?');
+  // The window follows the last successful read, not the clock, so the page sums exactly the days
+  // the job stored, whatever time it's opened.
+  const ref = okAt ?? now;
+  const from = utcDay(ref - WINDOW_DAYS * DAY_MS);
+  const to = utcDay(ref - DAY_MS);
+  const recent = utcDay(ref - STOPPED_DAYS * DAY_MS);
+
+  // A commit date GitHub can no longer confirm counts as unknown, so a frozen date never ages into Retire.
+  const commit = (app: App): { at: number | null; note: string | null } => {
+    if (!app.repo) return { at: null, note: 'no repo linked' };
+    const c = commitQ.get(app.name);
+    if (!c) return { at: null, note: 'GitHub not read yet' };
+    if (c.error) return { at: null, note: `GitHub couldn’t be read (${c.error as string})` };
+    const age = Math.floor((now - (c.checked_at as number)) / DAY_MS);
+    if (age >= STALE_RUN_DAYS) return { at: null, note: `GitHub not read for ${age} days` };
+    return c.committed_at == null ? { at: null, note: 'no commits yet' } : { at: c.committed_at as number, note: null };
+  };
 
   const out = apps.map((app): AppUsage => {
     const r = visitsQ.get({ app: app.name, from, to })!;
     const first = r.first as string | null;
     const last = r.last as string | null;
     const visits28 = (r.v as number | null) ?? 0;
-    const committed_at = (commitQ.get(app.name)?.committed_at as number | null | undefined) ?? null;
+    const { at: committed_at, note: commit_note } = commit(app);
     const state: AppUsage['state'] = !first ? 'none' : last! < recent ? 'stopped' : first > from ? 'collecting' : 'ready';
     const call = state === 'ready' && !paused ? usageCall(visits28, committed_at, now) : null;
-    return { app: app.name, state, visits28, committed_at, call };
+    return { app: app.name, state, visits28, committed_at, commit_note, call };
   });
 
   return {
