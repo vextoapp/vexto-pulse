@@ -381,7 +381,7 @@ h1 .rest{color:var(--faint)}
 .history li{padding:.8rem 0;border-top:1px solid var(--line);font-size:.92rem}
 .history li:last-child{border-bottom:1px solid var(--line)}
 .history time{display:block;font-size:.8rem;color:var(--faint)}
-.history .note{margin:.3rem 0 0;padding-left:.7rem;border-left:2px solid var(--line);color:var(--sub)}
+.history .note{margin:.3rem 0 0;padding-left:.7rem;border-left:2px solid var(--line);color:var(--sub);overflow-wrap:anywhere}
 .quiet{color:var(--sub)}
 .small{font-size:.82rem;color:var(--faint);margin-top:.75rem}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1.25rem 2rem;font-size:.88rem}

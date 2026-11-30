@@ -160,7 +160,7 @@ function outagesSection(outages: OutageRow[]): string {
         <form method="post" action="/insights" class="note-form">
           <input type="hidden" name="id" value="${o.id}">
           <label class="sr" for="note-${o.id}">Note for the status page</label>
-          <input id="note-${o.id}" name="note" maxlength="200" value="${esc(o.note ?? '')}" placeholder="What happened, in one sentence" autocomplete="off">
+          <input id="note-${o.id}" name="note" maxlength="200" value="${esc(o.note ?? '')}" placeholder="e.g. Railway restarted the server…" autocomplete="off">
           <button>Save</button>
         </form>
       </li>`,
@@ -277,6 +277,7 @@ const INSIGHTS_CSS = `
 .note-form{display:flex;gap:.5rem}
 .note-form input[name=note]{flex:1;min-width:0;font:inherit;font-size:16px;padding:.45rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .note-form button{font:inherit;font-size:.9rem;padding:.45rem .9rem;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+.note-form button:hover{opacity:.85}
 .note-form :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 *{box-sizing:border-box}
