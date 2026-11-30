@@ -1,4 +1,7 @@
 // An incident is 2+ consecutive failed checks. It ends at the first successful check.
+// Checks run every 5 minutes; two checks further apart than MAX_GAP_MS (the Pi was off, or Pulse
+// was offline) aren't consecutive, so an outage is never backdated across time nobody watched.
+export const MAX_GAP_MS = 10 * 60_000;
 
 export type CheckPoint = { ts: number; ok: boolean };
 export type OpenIncident = { id: number; started_at: number };
@@ -24,6 +27,6 @@ export function decideIncident(recent: CheckPoint[], open: OpenIncident | null):
   }
 
   const prev = recent.at(-2);
-  if (!last.ok && prev && !prev.ok) return { type: 'open', started_at: prev.ts };
+  if (!last.ok && prev && !prev.ok && last.ts - prev.ts <= MAX_GAP_MS) return { type: 'open', started_at: prev.ts };
   return { type: 'none' };
 }

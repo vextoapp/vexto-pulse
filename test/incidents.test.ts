@@ -48,3 +48,16 @@ test('after recovery, one failure is a blip again; two open a new incident', () 
     started_at: 25 * MIN,
   });
 });
+
+test('two failures with a long gap between them are not consecutive', () => {
+  // The Pi was off for 2 days: the failure before and the failure after don't make an outage.
+  assert.deepEqual(decideIncident([down(0), down(2 * 24 * 60 * MIN)], null), { type: 'none' });
+  // Just over the limit is a gap; the limit itself still counts as consecutive.
+  assert.deepEqual(decideIncident([down(0), down(10 * MIN + 1)], null), { type: 'none' });
+  assert.deepEqual(decideIncident([down(0), down(10 * MIN)], null), { type: 'open', started_at: 0 });
+});
+
+test('after a gap, the next failure opens the incident from the first failure after the gap', () => {
+  const back = 2 * 24 * 60 * MIN;
+  assert.deepEqual(decideIncident([down(back), down(back + 5 * MIN)], null), { type: 'open', started_at: back });
+});
