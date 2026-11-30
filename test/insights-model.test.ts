@@ -113,3 +113,17 @@ test('getInsights carries the usage calls for every app', () => {
   assert.equal(usage.total, 2);
   assert.deepEqual(usage.apps.map((u) => u.state), ['none', 'none']);
 });
+
+test('outages lists the last 30 days for listed apps, newest first', () => {
+  const db = openDb(':memory:');
+  const now = Date.parse('2026-11-30T00:00:00Z');
+  const ins = db.prepare('INSERT INTO incidents (app, started_at, ended_at, duration_s, note) VALUES (?, ?, ?, ?, ?)');
+  ins.run('Kata', now - 40 * 86_400_000, now - 40 * 86_400_000 + 60_000, 60, null); // too old
+  ins.run('Kata', now - 2 * 86_400_000, now - 2 * 86_400_000 + 600_000, 600, 'Railway');
+  ins.run('Kata', now - 3_600_000, null, null, null); // ongoing
+  ins.run('Gone', now - 3_600_000, null, null, null); // not in apps.json
+  const apps = [{ name: 'Kata', url: 'https://kata.vexto.app', category: 'Test', description: 'x' }];
+  const o = getInsights(db, apps, now).outages;
+  assert.deepEqual(o.map((r) => [r.app, r.ended_at == null, r.note]), [['Kata', true, null], ['Kata', false, 'Railway']]);
+  assert.equal(typeof o[0].id, 'number');
+});

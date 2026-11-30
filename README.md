@@ -149,6 +149,7 @@ A private page at `/insights` is your owner view. It talks to you and says what 
   - **Retire:** fewer than 50 visits, and no commit for 90 days.
 
   An app needs 4 full weeks of visits before it gets a call. One that reported before but has had no visits for 2 weeks is flagged to check its snippet. If Cloudflare hasn't been read for 3 days, every call is paused. These calls never touch the weekly email or the focus. The thresholds are constants at the top of `src/usage.ts`.
+- **Outages:** every outage from the last 30 days, each with a box for one sentence about what happened (up to 200 characters). Saving it shows the note under that outage on the public status page and in `/api/status`. The alert emails link straight to it.
 - **Reference:** what each number means, and the focus rules.
 
 The older "reasons" list still feeds the Fix group before a digest exists. An app has a reason when it has any errors this week, performance below 50, accessibility below 90, uptime below 99%, or a certificate expiring within 14 days.

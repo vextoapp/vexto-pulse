@@ -1,10 +1,10 @@
 // Private /insights page (behind Cloudflare Access): Mo's owner view. It leads with this week's focus,
 // gives every app one next step, and keeps the weekly summary and the reference below.
 import type { Digest } from './digest-model.ts';
-import type { Insights } from './insights-model.ts';
+import type { Insights, OutageRow } from './insights-model.ts';
 import { type AppStep, type Group, focusGuide, nextSteps, pageFocus } from './next-step.ts';
 import { DIGEST_CSS, digestSection } from './render-digest.ts';
-import { HEAD_ICONS, TOKENS_CSS, esc, pct, time } from './render.ts';
+import { HEAD_ICONS, TOKENS_CSS, esc, longDuration, pct, time } from './render.ts';
 import type { Call, Usage } from './usage.ts';
 
 // latest: the newest digest, which drives the headline, focus and next steps.
@@ -73,6 +73,8 @@ ${HEAD_ICONS}
       ${d!.also.length ? `<p class="next">After that: ${esc(d!.also.map((a) => a.text).join(' '))}</p>` : ''}
     </div>
   </section>` : ''}
+
+  ${outagesSection(i.outages)}
 
   ${digestSection(w.shown, w.weeks, w.selected, w.sendError)}
 
@@ -147,6 +149,28 @@ function commitAge(at: number | null, note: string | null, now: number): string 
   const days = Math.max(0, Math.floor((now - at) / 86_400_000));
   if (days === 0) return 'last commit today';
   return `last commit ${days < 60 ? plural(days, 'day', 'days') : plural(Math.floor(days / 30), 'month', 'months')} ago`;
+}
+
+// Each outage of the last 30 days, with a one-line note Mo can add. The note shows on the public page.
+function outagesSection(outages: OutageRow[]): string {
+  const rows = outages
+    .map(
+      (o) => `<li id="outage-${o.id}">
+        <p><b>${esc(o.app)}</b> ${time(o.started_at)} · ${o.ended_at == null ? 'ongoing' : esc(longDuration(o.duration_s ?? 0))}</p>
+        <form method="post" action="/insights" class="note-form">
+          <input type="hidden" name="id" value="${o.id}">
+          <label class="sr" for="note-${o.id}">Note for the status page</label>
+          <input id="note-${o.id}" name="note" maxlength="200" value="${esc(o.note ?? '')}" placeholder="What happened, in one sentence" autocomplete="off">
+          <button>Save</button>
+        </form>
+      </li>`,
+    )
+    .join('');
+  return `<section aria-labelledby="out-h">
+    <h2 id="out-h">Outages <span>${outages.length}</span></h2>
+    <p class="lede">The last 30 days. A note shows under the outage on the public status page.</p>
+    ${outages.length ? `<ul class="card outages">${rows}</ul>` : '<p class="small">No outages in the last 30 days.</p>'}
+  </section>`;
 }
 
 function usageSection(u: Usage, now: number): string {
@@ -246,6 +270,15 @@ const REFERENCE = `<details>
 </details>`;
 
 const INSIGHTS_CSS = `
+.outages{list-style:none;margin:0;padding:0 1rem}
+.outages li{padding:.85rem 0;border-top:1px solid var(--line)}
+.outages li:first-child{border-top:0}
+.outages p{margin:0 0 .5rem;font-size:.92rem}
+.note-form{display:flex;gap:.5rem}
+.note-form input[name=note]{flex:1;min-width:0;font:inherit;font-size:16px;padding:.45rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.note-form button{font:inherit;font-size:.9rem;padding:.45rem .9rem;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+.note-form :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderInsights, type WeekView } from '../src/render-insights.ts';
-import type { InsightRow } from '../src/insights-model.ts';
+import type { InsightRow, OutageRow } from '../src/insights-model.ts';
 import type { Digest, Issue } from '../src/digest-model.ts';
 import type { AppUsage, Usage } from '../src/usage.ts';
 
@@ -22,7 +22,7 @@ const view = (latest: Digest | null, over: Partial<WeekView> = {}): WeekView => 
   latest, shown: latest, weeks: latest ? [{ key: latest.week, label: latest.label }] : [], selected: latest?.week ?? null, sendError: null, ...over,
 });
 const noUsage = (n: number): Usage => ({ total: n, reporting: 0, ready: 0, paused: null, apps: [], requests: [] });
-const page = (rows: InsightRow[], w: WeekView, usage = noUsage(rows.length)) => renderInsights({ generated_at: NOW, rows, usage }, w);
+const page = (rows: InsightRow[], w: WeekView, usage = noUsage(rows.length), outages: OutageRow[] = []) => renderInsights({ generated_at: NOW, rows, usage, outages }, w);
 const eclipsend = row({ name: 'EclipSend', url: 'https://eclipsend.vexto.app', scores: { ...good, accessibility: 84 } });
 const focusWeek = digest({ focus: a11y('EclipSend', 84), attention: [a11y('EclipSend', 84)] });
 
@@ -214,4 +214,22 @@ test('the footer counts collecting apps on their own, not as having no call', ()
   const one = page([row({})], view(null), usage([use('Kata', { visits28: 412, call: 'grow' }), use('New1', { state: 'collecting' })]));
   assert.match(one, /1 is still collecting its first 4 weeks of visits\./);
   assert.doesNotMatch(one, /has no call/);
+});
+
+test('outages section has a form per outage', () => {
+  const html = page([row({})], view(null), undefined, [
+    { id: 4, app: 'Kata', started_at: NOW - 3_600_000, ended_at: null, duration_s: null, note: null },
+    { id: 3, app: 'Cashew', started_at: NOW - 86_400_000, ended_at: NOW - 86_400_000 + 1_500_000, duration_s: 1500, note: 'a"b<c' },
+  ]);
+  assert.match(html, /id="outage-4"/);
+  assert.match(html, /<form method="post" action="\/insights"/);
+  assert.match(html, /<input type="hidden" name="id" value="3">/);
+  assert.match(html, /name="note"[^>]*maxlength="200"/);
+  assert.ok(html.includes('value="a&quot;b&lt;c"'));
+  assert.match(html, /ongoing/);
+  assert.match(html, /25 minutes/);
+});
+
+test('no outages says so', () => {
+  assert.match(page([row({})], view(null)), /No outages in the last 30 days\./);
 });

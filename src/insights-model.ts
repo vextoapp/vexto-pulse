@@ -21,7 +21,10 @@ export type InsightRow = {
   reasons: string[];
 };
 
-export type Insights = { generated_at: number; rows: InsightRow[]; usage: Usage };
+// An outage on /insights, with the note Mo can add for the public status page.
+export type OutageRow = { id: number; app: string; started_at: number; ended_at: number | null; duration_s: number | null; note: string | null };
+
+export type Insights = { generated_at: number; rows: InsightRow[]; usage: Usage; outages: OutageRow[] };
 
 export function getInsights(db: DatabaseSync, apps: App[], now = Date.now()): Insights {
   const uptimeQ = db.prepare('SELECT sum(ok) * 100.0 / nullif(count(*), 0) AS u FROM checks WHERE app = ? AND ts >= ?');
@@ -70,7 +73,15 @@ export function getInsights(db: DatabaseSync, apps: App[], now = Date.now()): In
   });
 
   rows.sort((a, b) => Number(b.reasons.length > 0) - Number(a.reasons.length > 0) || a.name.localeCompare(b.name));
-  return { generated_at: now, rows, usage: getUsage(db, apps, now) };
+  const outages = db
+    .prepare(
+      `SELECT id, app, started_at, ended_at, duration_s, note FROM incidents
+       WHERE app IN (SELECT value FROM json_each(?)) AND (ended_at IS NULL OR ended_at >= ?)
+       ORDER BY started_at DESC, id DESC`,
+    )
+    .all(JSON.stringify(apps.map((a) => a.name)), now - 30 * DAY_MS)
+    .map((r) => ({ ...r }) as OutageRow);
+  return { generated_at: now, rows, usage: getUsage(db, apps, now), outages };
 }
 
 function toScores(r: Record<string, unknown>): Scores {

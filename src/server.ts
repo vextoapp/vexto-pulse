@@ -1,4 +1,5 @@
-// Long-running web server: GET / (status page), GET /api/status (JSON), /insights and the static files.
+// Long-running web server: GET / (status page), GET /api/status (JSON), /insights (GET, and POST for
+// outage notes) and the static files.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { loadApps } from './config.ts';
@@ -9,9 +10,12 @@ import { getInsights } from './insights-model.ts';
 import { renderInsights, type WeekView } from './render-insights.ts';
 import { getStored, listWeeks } from './digest-model.ts';
 import { STATIC } from './static-files.ts';
+import { handleNotePost } from './notes.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '127.0.0.1';
+// The site a note form may be posted from. Set it to http://localhost:3000 for a local preview.
+const ORIGIN = process.env.PULSE_ORIGIN ?? 'https://status.vexto.app';
 
 const apps = loadApps();
 const db = openDb();
@@ -33,6 +37,19 @@ const server = createServer((req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body);
   };
 
+  // The only write: an outage note from /insights. Same exact raw path as the GET, so Access covers it.
+  if (req.method === 'POST' && req.url === '/insights') {
+    handleNotePost(req, db, apps, ORIGIN)
+      .then(({ status, location }) => {
+        res.writeHead(status, { 'cache-control': 'no-store', ...(location ? { location } : { 'content-type': 'text/plain' }) });
+        res.end(location ? undefined : status === 403 ? 'Forbidden' : 'Could not save the note');
+      })
+      .catch((err) => {
+        console.error(err);
+        send(500, 'text/plain', 'Internal error');
+      });
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'Method not allowed');
   let path: string;
   try {
