@@ -228,8 +228,9 @@ PULSE_DIGEST_WEEK=2026-11-16 npm run digest            # a past week, by its Mon
 
 ## Roadmap
 
-- **v1, is it alive:** checks every app every 5 minutes, public status page.
-- **v2, is it good:** weekly PageSpeed scores and daily Sentry error counts on a private insights page. Usage numbers follow once the apps move off Lovable.
-- **v3, what should I do** (this): a Monday email with one suggested focus, also kept week by week on `/insights`.
-- **v4, make it physical:** one LED per app on the Pi's GPIO pins (green, amber, red).
-- **v5 and beyond:** public changelog, experiment log, usage numbers, roadmap scoring.
+- **v1, is it alive** (built): checks every app every 5 minutes, public status page.
+- **v2, is it good** (built): weekly PageSpeed scores and daily Sentry error counts on a private insights page.
+- **v3, what should I do** (built): a Monday email with one suggested focus, also kept week by week on `/insights`.
+- **Usage** (built, collecting data): a retire, grow or keep updating call per app from Cloudflare visits and the last GitHub commit, plus request counts for Luna. The first calls appear once apps have 4 full weeks of visits, around 28 December 2026.
+- **v4, make it physical** (not started): one light per app on the Pi (green, amber, red). With 26 apps this needs an addressable LED strip on one pin rather than separate LEDs, so it means buying hardware and likely a driver library.
+- **v5 and beyond** (not started): public changelog, experiment log, roadmap scoring.
