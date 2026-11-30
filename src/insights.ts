@@ -57,7 +57,7 @@ try {
       const matched = storeVisits(db, apps, visits);
       recordRun(db, 'cloudflare', ts, null);
       db.exec('COMMIT');
-      console.log(`Cloudflare: ${matched} of ${apps.length} apps reporting visits`);
+      console.log(`Cloudflare: ${matched} of ${apps.filter((a) => !a.requests).length} apps reporting visits`);
     } catch (err) {
       if (db.isTransaction) db.exec('ROLLBACK');
       console.log(`Cloudflare: failed: ${message(err)}`);
