@@ -82,6 +82,14 @@ export function openDb(path = process.env.PULSE_DB ?? 'data/pulse.db'): Database
       PRIMARY KEY (app, day)
     ) STRICT;
 
+    -- Cloudflare edge request counts per UTC day, for apps without Web Analytics by design.
+    CREATE TABLE IF NOT EXISTS requests_daily (
+      app      TEXT NOT NULL,
+      day      TEXT NOT NULL,
+      requests INTEGER NOT NULL,
+      PRIMARY KEY (app, day)
+    ) STRICT;
+
     -- Last GitHub commit per app with a repo. A failed read keeps committed_at and sets error.
     CREATE TABLE IF NOT EXISTS last_commit (
       app          TEXT PRIMARY KEY,

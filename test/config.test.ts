@@ -34,3 +34,9 @@ test('loadApps rejects a repo that is not a non-empty string', () => {
   assert.throws(() => loadApps(write([{ ...base, repo: 5 }])), /repo/);
   assert.throws(() => loadApps(write([{ ...base, repo: '' }])), /repo/);
 });
+
+test('loadApps keeps requests: true and rejects other values', () => {
+  const base = { name: 'A', url: 'https://a.vexto.app', category: 'Family', description: 'Does A' };
+  assert.deepEqual(loadApps(write([{ ...base, requests: true }])), [{ ...base, requests: true }]);
+  assert.throws(() => loadApps(write([{ ...base, requests: 'yes' }])), /requests/);
+});
