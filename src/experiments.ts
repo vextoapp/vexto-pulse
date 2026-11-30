@@ -72,7 +72,12 @@ export function windowValue(db: DatabaseSync, app: string, metric: Metric, from:
     const n = r.n as number;
     return side(n ? ((r.s as number) / n) * 7 : null, n);
   }
-  // Visits: a day with no row is 0 visits, but only from the app's first row ever.
+  // Visits: a day with no row is 0 visits, but only from the app's first row ever, and only up to
+  // the last day Cloudflare was read successfully. A day it never read isn't 0 visits; it's unknown.
+  const okAt = db.prepare("SELECT ok_at FROM job_runs WHERE source = 'cloudflare'").get()?.ok_at as number | null | undefined;
+  if (okAt == null) return side(null, 0);
+  const lastRead = addDays(utcDay(okAt), -1);
+  if (lastRead < to) to = lastRead;
   const first = db.prepare('SELECT min(day) AS d FROM visits_daily WHERE app = ?').get(app)!.d as string | null;
   const start = first && first > from ? first : from;
   if (!first || start > to) return side(null, 0);
@@ -134,7 +139,9 @@ export function decideDue(db: DatabaseSync, now: number): number {
 
 export const MAX_CHANGE = 120;
 export const MAX_EXPECT = 200;
-const BACKDATE_DAYS = 7;
+export const BACKDATE_DAYS = 7;
+// Today's date in Sydney as YYYY-MM-DD: the date Mo sees, which can be a day ahead of UTC.
+export const sydneyDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
 
 // Returns the new id, or the HTTP status to answer with. Text arrives already cleaned.
 export function addExperiment(
@@ -148,10 +155,10 @@ export function addExperiment(
   if (!(offeredMetrics(db, app) as string[]).includes(input.metric)) return { status: 400 };
   if (!input.change || input.change.length > MAX_CHANGE || !input.expect || input.expect.length > MAX_EXPECT) return { status: 400 };
   const day = input.changed_on;
-  // A real calendar day, at most 7 days back. Up to one day ahead of UTC, because Sydney is ahead.
+  // A real calendar day, from 7 days back to today, in Mo's time zone (the form's date picker is local).
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`)) || addDays(day, 0) !== day) return { status: 400 };
-  const today = utcDay(now);
-  if (day < addDays(today, -BACKDATE_DAYS) || day > addDays(today, 1)) return { status: 400 };
+  const today = sydneyDay(now);
+  if (day < addDays(today, -BACKDATE_DAYS) || day > today) return { status: 400 };
   const r = db
     .prepare('INSERT INTO experiments (app, change, expect, metric, changed_on, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(app.name, input.change, input.expect, input.metric, day, now);
@@ -174,6 +181,8 @@ export type ExperimentView = {
   before: Side;
   after: Side;
   verdict_on: string;
+  created_at: number; // when it was recorded (and went public)
+  decided_at: number | null;
 };
 
 // Newest change first. Decided rows show their locked numbers; measuring rows show live numbers,
@@ -209,6 +218,8 @@ export function listExperiments(db: DatabaseSync, now: number): ExperimentView[]
         before,
         after,
         verdict_on: addDays(changedOn, DECIDE_AFTER),
+        created_at: r.created_at as number,
+        decided_at: (r.decided_at as number | null) ?? null,
       };
     });
 }

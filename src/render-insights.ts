@@ -2,7 +2,7 @@
 // gives every app one next step, and keeps the weekly summary and the reference below.
 import type { Digest } from './digest-model.ts';
 import type { Insights, OutageRow } from './insights-model.ts';
-import { type ExperimentView, type Metric, MAX_CHANGE, MAX_EXPECT, METRICS, VERDICT_LABEL, countLabel, formatDay, formatValue } from './experiments.ts';
+import { type ExperimentView, type Metric, MAX_CHANGE, MAX_EXPECT, METRICS, VERDICT_LABEL, addDays, BACKDATE_DAYS, countLabel, formatDay, formatValue, sydneyDay } from './experiments.ts';
 import { type AppStep, type Group, focusGuide, nextSteps, pageFocus } from './next-step.ts';
 import { DIGEST_CSS, digestSection } from './render-digest.ts';
 import { HEAD_ICONS, TOKENS_CSS, esc, longDuration, pct, time } from './render.ts';
@@ -179,7 +179,7 @@ function outagesSection(outages: OutageRow[]): string {
 
 // Experiments (v5): add one, see each one's numbers, delete while measuring. Public at /experiments.
 function experimentsSection(list: ExperimentView[], offered: Record<string, Metric[]>, now: number): string {
-  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+  const today = sydneyDay(now);
   const apps = Object.entries(offered)
     .map(([name, m]) => `<option value="${esc(name)}" data-metrics="${m.join(' ')}">${esc(name)}</option>`)
     .join('');
@@ -204,7 +204,7 @@ function experimentsSection(list: ExperimentView[], offered: Record<string, Metr
       <label>Number to watch <select name="metric" required>${metrics}</select></label>
       <label class="wide">What changed <input name="change" maxlength="${MAX_CHANGE}" required placeholder="e.g. Moved from Replit to Railway…" autocomplete="off"></label>
       <label class="wide">What you expect <input name="expect" maxlength="${MAX_EXPECT}" required placeholder="e.g. Pages respond faster…" autocomplete="off"></label>
-      <label>Change day <input type="date" name="changed_on" value="${today}" required></label>
+      <label>Change day <input type="date" name="changed_on" value="${today}" min="${addDays(today, -BACKDATE_DAYS)}" max="${today}" required></label>
       <button>Add experiment</button>
     </form>
     ${list.length ? `<ul class="card outages">${rows}</ul>` : '<p class="small">No experiments yet.</p>'}

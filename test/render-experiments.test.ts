@@ -5,7 +5,7 @@ import type { ExperimentView } from '../src/experiments.ts';
 
 const exp = (over: Partial<ExperimentView> = {}): ExperimentView => ({
   id: 1, app: 'Cashew', change: 'Moved from Replit to Railway', expect: 'Pages respond faster', metric: 'response',
-  changed_on: '2026-12-01', verdict: 'worked', before: { value: 2.4, n: 28 }, after: { value: 0.6, n: 28 }, verdict_on: '2026-12-30', ...over,
+  changed_on: '2026-12-01', created_at: Date.parse('2026-12-02T01:00:00Z'), decided_at: Date.parse('2027-01-02T17:30:00Z'), verdict: 'worked', before: { value: 2.4, n: 28 }, after: { value: 0.6, n: 28 }, verdict_on: '2026-12-30', ...over,
 });
 
 test('lists experiments with real numbers and verdicts', () => {
@@ -39,4 +39,10 @@ test('no private data', () => {
   const html = renderExperiments([exp()]);
   assert.ok(!html.includes('name="form"'));
   assert.ok(!html.includes('<form'));
+});
+
+test('shows when it was recorded and when it was decided', () => {
+  const html = renderExperiments([exp()]);
+  assert.match(html, /recorded 2 Dec 2026/i);
+  assert.match(html, /verdict 3 Jan 2027/);
 });

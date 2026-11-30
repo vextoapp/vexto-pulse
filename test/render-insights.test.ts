@@ -238,7 +238,7 @@ test('no outages says so', () => {
 
 const exp = (over: Partial<ExperimentView> = {}): ExperimentView => ({
   id: 5, app: 'Kata', change: 'Moved to Railway', expect: 'Faster pages', metric: 'response', changed_on: '2026-11-20',
-  verdict: null, before: { value: 2.4, n: 20 }, after: { value: 0.6, n: 5 }, verdict_on: '2026-12-19', ...over,
+  verdict: null, before: { value: 2.4, n: 20 }, after: { value: 0.6, n: 5 }, verdict_on: '2026-12-19', created_at: 0, decided_at: null, ...over,
 });
 
 test('experiments section has an add form', () => {
@@ -252,6 +252,7 @@ test('experiments section has an add form', () => {
   assert.match(html, /name="expect"[^>]*maxlength="200"/);
   const sydney = new Date(NOW).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
   assert.ok(html.includes(`type="date" name="changed_on" value="${sydney}"`));
+  assert.match(html, /name="changed_on"[^>]*min="\d{4}-\d{2}-\d{2}" max="\d{4}-\d{2}-\d{2}"/);
 });
 
 test('measuring rows can be deleted, decided rows cannot', () => {

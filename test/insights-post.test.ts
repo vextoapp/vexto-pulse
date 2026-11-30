@@ -90,6 +90,7 @@ test('change day rules', async () => {
   assert.equal((await post(db, add({ changed_on: '2026-02-30' }))).status, 400);
   assert.equal((await post(db, add({ changed_on: '10/12/2026' }))).status, 400);
   assert.equal((await post(db, add({ changed_on: '2026-12-12' }))).status, 400); // two days ahead
+  assert.equal((await post(db, add({ changed_on: '2026-12-11' }))).status, 400); // tomorrow in Sydney (16:00 on 10 Dec)
 });
 
 test('today in Sydney is accepted when UTC is a day behind', async () => {

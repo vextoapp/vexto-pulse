@@ -1,6 +1,6 @@
 // Public /experiments page (v5): every change Mo recorded, what he expected, and whether it worked.
 // Failures stay published. Only experiment data appears here, never anything else from /insights.
-import { type ExperimentView, METRICS, VERDICT_LABEL, countLabel, formatDay as date, formatValue } from './experiments.ts';
+import { type ExperimentView, METRICS, VERDICT_LABEL, countLabel, formatDay as date, formatValue, sydneyDay } from './experiments.ts';
 import { CSS, HEAD_ICONS, esc } from './render.ts';
 
 const PULSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-5 4 10 2.5-5H22"/></svg>';
@@ -13,7 +13,7 @@ function entry(e: ExperimentView): string {
     <div class="exp-head"><h2>${esc(e.app)}: ${esc(e.change)}</h2><span class="verdict ${e.verdict ?? 'measuring'}">${esc(status)}</span></div>
     <p class="expect">Expected: ${esc(e.expect)}</p>
     <p class="numbers">${m.label}: ${formatValue(e.metric, e.before.value)} <span>(${countLabel(e.metric, e.before.n)})</span> → ${after}</p>
-    <p class="when">Changed ${date(e.changed_on)}${e.verdict ? ` · verdict ${date(e.verdict_on)}` : ''}</p>
+    <p class="when">Changed ${date(e.changed_on)} · recorded ${date(sydneyDay(e.created_at))}${e.decided_at ? ` · verdict ${date(sydneyDay(e.decided_at))}` : ''}</p>
   </li>`;
 }
 
