@@ -4,6 +4,7 @@ import { renderInsights, type WeekView } from '../src/render-insights.ts';
 import type { InsightRow, OutageRow } from '../src/insights-model.ts';
 import type { Digest, Issue } from '../src/digest-model.ts';
 import type { AppUsage, Usage } from '../src/usage.ts';
+import type { ExperimentView, Metric } from '../src/experiments.ts';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 const good = { performance: 95, accessibility: 95, best_practices: 100, seo: 100 };
@@ -22,7 +23,8 @@ const view = (latest: Digest | null, over: Partial<WeekView> = {}): WeekView => 
   latest, shown: latest, weeks: latest ? [{ key: latest.week, label: latest.label }] : [], selected: latest?.week ?? null, sendError: null, ...over,
 });
 const noUsage = (n: number): Usage => ({ total: n, reporting: 0, ready: 0, paused: null, apps: [], requests: [] });
-const page = (rows: InsightRow[], w: WeekView, usage = noUsage(rows.length), outages: OutageRow[] = []) => renderInsights({ generated_at: NOW, rows, usage, outages }, w);
+const page = (rows: InsightRow[], w: WeekView, usage = noUsage(rows.length), outages: OutageRow[] = [], experiments: ExperimentView[] = [], offered: Record<string, Metric[]> = {}) =>
+  renderInsights({ generated_at: NOW, rows, usage, outages, experiments, offered }, w);
 const eclipsend = row({ name: 'EclipSend', url: 'https://eclipsend.vexto.app', scores: { ...good, accessibility: 84 } });
 const focusWeek = digest({ focus: a11y('EclipSend', 84), attention: [a11y('EclipSend', 84)] });
 
@@ -232,4 +234,37 @@ test('outages section has a form per outage', () => {
 
 test('no outages says so', () => {
   assert.match(page([row({})], view(null)), /No outages in the last 30 days\./);
+});
+
+const exp = (over: Partial<ExperimentView> = {}): ExperimentView => ({
+  id: 5, app: 'Kata', change: 'Moved to Railway', expect: 'Faster pages', metric: 'response', changed_on: '2026-11-20',
+  verdict: null, before: { value: 2.4, n: 20 }, after: { value: 0.6, n: 5 }, verdict_on: '2026-12-19', ...over,
+});
+
+test('experiments section has an add form', () => {
+  const html = page([row({})], view(null), undefined, [], [], { Kata: ['response', 'uptime', 'visits'], Luna: ['response'] });
+  assert.match(html, /<section[^>]*id="experiments"/);
+  assert.match(html, /<input type="hidden" name="form" value="experiment-add">/);
+  assert.match(html, /<select[^>]*name="app"/);
+  assert.match(html, /<option value="Kata" data-metrics="response uptime visits">/);
+  assert.match(html, /<select[^>]*name="metric"/);
+  assert.match(html, /name="change"[^>]*maxlength="120"/);
+  assert.match(html, /name="expect"[^>]*maxlength="200"/);
+  const sydney = new Date(NOW).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+  assert.ok(html.includes(`type="date" name="changed_on" value="${sydney}"`));
+});
+
+test('measuring rows can be deleted, decided rows cannot', () => {
+  const html = page([row({})], view(null), undefined, [], [exp(), exp({ id: 6, verdict: 'worked', after: { value: 0.6, n: 28 } })], { Kata: ['response'] });
+  assert.match(html, /id="experiment-5"[\s\S]*name="form" value="experiment-delete"/);
+  const decided = html.slice(html.indexOf('id="experiment-6"'));
+  assert.ok(!decided.slice(0, decided.indexOf('</li>')).includes('experiment-delete'));
+  assert.match(html, /Measuring, verdict on/);
+  assert.match(html, />Worked</);
+});
+
+test('experiment text is escaped', () => {
+  const html = page([row({})], view(null), undefined, [], [exp({ change: '<script>x</script>"' })], { Kata: ['response'] });
+  assert.ok(html.includes('&lt;script&gt;x&lt;/script&gt;&quot;'));
+  assert.ok(!html.includes('<script>x'));
 });

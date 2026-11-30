@@ -1,5 +1,6 @@
 // Builds the private /insights view: quality (PageSpeed), errors (Sentry) and uptime per app,
 // plus the reasons an app "needs attention".
+import { type ExperimentView, type Metric, listExperiments, offeredMetrics } from './experiments.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
 import type { Scores } from './pagespeed.ts';
@@ -24,7 +25,14 @@ export type InsightRow = {
 // An outage on /insights, with the note Mo can add for the public status page.
 export type OutageRow = { id: number; app: string; started_at: number; ended_at: number | null; duration_s: number | null; note: string | null };
 
-export type Insights = { generated_at: number; rows: InsightRow[]; usage: Usage; outages: OutageRow[] };
+export type Insights = {
+  generated_at: number;
+  rows: InsightRow[];
+  usage: Usage;
+  outages: OutageRow[];
+  experiments: ExperimentView[];
+  offered: Record<string, Metric[]>; // the metrics each app can measure, for the add form
+};
 
 export function getInsights(db: DatabaseSync, apps: App[], now = Date.now()): Insights {
   const uptimeQ = db.prepare('SELECT sum(ok) * 100.0 / nullif(count(*), 0) AS u FROM checks WHERE app = ? AND ts >= ?');
@@ -81,7 +89,8 @@ export function getInsights(db: DatabaseSync, apps: App[], now = Date.now()): In
     )
     .all(JSON.stringify(apps.map((a) => a.name)), now - 30 * DAY_MS)
     .map((r) => ({ ...r }) as OutageRow);
-  return { generated_at: now, rows, usage: getUsage(db, apps, now), outages };
+  const offered = Object.fromEntries(apps.map((a) => [a.name, offeredMetrics(db, a)]));
+  return { generated_at: now, rows, usage: getUsage(db, apps, now), outages, experiments: listExperiments(db, now), offered };
 }
 
 function toScores(r: Record<string, unknown>): Scores {

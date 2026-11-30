@@ -160,3 +160,22 @@ test('a short after side waits, then locks after 7 days', () => {
   assert.equal(decideDue(db, at(36)), 1);
   assert.equal(row(db).verdict, 'not_enough_after');
 });
+
+// ---- Task 4: listing ----
+const { listExperiments } = await import('../src/experiments.ts');
+
+test('listExperiments shows stored values for decided and live values for measuring', () => {
+  const db = withExperiment('response');
+  db.prepare("INSERT INTO experiments (app, change, expect, metric, changed_on, created_at) VALUES ('Kata', 'Later', 'x', 'uptime', ?, 0)").run(day(D, 20));
+  decideDue(db, at(29)); // locks the first one only (the second is due on D+49)
+  db.prepare('UPDATE daily_rollups SET avg_ms = 9000').run(); // must not change the locked numbers
+  const [later, first] = listExperiments(db, at(30));
+  assert.equal(first.verdict, 'worked');
+  assert.deepEqual(first.before, { value: 2, n: 28 });
+  assert.deepEqual(first.after, { value: 0.5, n: 28 });
+  assert.equal(first.verdict_on, day(D, 29));
+  assert.equal(later.verdict, null);
+  assert.equal(later.change, 'Later');
+  assert.equal(later.after.n, 8); // D+21 … D+28: the after side so far stops at yesterday
+  assert.equal(later.verdict_on, day(D, 49));
+});

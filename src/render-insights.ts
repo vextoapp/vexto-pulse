@@ -2,6 +2,7 @@
 // gives every app one next step, and keeps the weekly summary and the reference below.
 import type { Digest } from './digest-model.ts';
 import type { Insights, OutageRow } from './insights-model.ts';
+import { type ExperimentView, type Metric, MAX_CHANGE, MAX_EXPECT, METRICS, VERDICT_LABEL, countLabel, formatValue } from './experiments.ts';
 import { type AppStep, type Group, focusGuide, nextSteps, pageFocus } from './next-step.ts';
 import { DIGEST_CSS, digestSection } from './render-digest.ts';
 import { HEAD_ICONS, TOKENS_CSS, esc, longDuration, pct, time } from './render.ts';
@@ -75,6 +76,8 @@ ${HEAD_ICONS}
   </section>` : ''}
 
   ${outagesSection(i.outages)}
+
+  ${experimentsSection(i.experiments, i.offered, i.generated_at)}
 
   ${digestSection(w.shown, w.weeks, w.selected, w.sendError)}
 
@@ -174,6 +177,41 @@ function outagesSection(outages: OutageRow[]): string {
   </section>`;
 }
 
+// Experiments (v5): add one, see each one's numbers, delete while measuring. Public at /experiments.
+function experimentsSection(list: ExperimentView[], offered: Record<string, Metric[]>, now: number): string {
+  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+  const apps = Object.entries(offered)
+    .map(([name, m]) => `<option value="${esc(name)}" data-metrics="${m.join(' ')}">${esc(name)}</option>`)
+    .join('');
+  const metrics = (Object.keys(METRICS) as Metric[]).map((m) => `<option value="${m}">${METRICS[m].label}</option>`).join('');
+  const rows = list
+    .map(
+      (e) => `<li id="experiment-${e.id}">
+        <p><b>${esc(e.app)}</b> ${esc(e.change)}</p>
+        <p class="small">Expected: ${esc(e.expect)}</p>
+        <p class="small">${METRICS[e.metric].label}: ${formatValue(e.metric, e.before.value)} (${countLabel(e.metric, e.before.n)}) → ${formatValue(e.metric, e.after.value)} (${countLabel(e.metric, e.after.n)})</p>
+        <p class="verdict ${e.verdict ?? 'measuring'}">${e.verdict ? VERDICT_LABEL[e.verdict] : `Measuring, verdict on ${esc(e.verdict_on)}`}</p>
+        ${e.verdict ? '' : `<form method="post" action="/insights" class="inline"><input type="hidden" name="form" value="experiment-delete"><input type="hidden" name="id" value="${e.id}"><button class="quiet-btn">Delete</button></form>`}
+      </li>`,
+    )
+    .join('');
+  return `<section aria-labelledby="exp-h" id="experiments">
+    <h2 id="exp-h">Experiments <span>${list.length}</span></h2>
+    <p class="lede">Record a change and the number it should move. It's public at <a href="/experiments">/experiments</a> straight away. Pulse compares 4 weeks before with 4 weeks after and locks a verdict.</p>
+    <form method="post" action="/insights" class="card exp-form">
+      <input type="hidden" name="form" value="experiment-add">
+      <label>App <select name="app" required>${apps}</select></label>
+      <label>Number to watch <select name="metric" required>${metrics}</select></label>
+      <label class="wide">What changed <input name="change" maxlength="${MAX_CHANGE}" required placeholder="e.g. Moved from Replit to Railway…" autocomplete="off"></label>
+      <label class="wide">What you expect <input name="expect" maxlength="${MAX_EXPECT}" required placeholder="e.g. Pages respond faster…" autocomplete="off"></label>
+      <label>Change day <input type="date" name="changed_on" value="${today}" required></label>
+      <button>Add experiment</button>
+    </form>
+    ${list.length ? `<ul class="card outages">${rows}</ul>` : '<p class="small">No experiments yet.</p>'}
+  </section>
+  <script>{const f=document.querySelector('.exp-form'),a=f.app,m=f.metric,sync=()=>{const ok=(a.selectedOptions[0]?.dataset.metrics||'').split(' ');for(const o of m.options)o.hidden=o.disabled=!ok.includes(o.value);if(m.selectedOptions[0]?.disabled)m.value=ok[0]};a.addEventListener('change',sync);sync()}</script>`;
+}
+
 function usageSection(u: Usage, now: number): string {
   // Apps with no analytics by design get a rough traffic level, never a call.
   const requests = u.requests
@@ -271,6 +309,20 @@ const REFERENCE = `<details>
 </details>`;
 
 const INSIGHTS_CSS = `
+.exp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.75rem;padding:1rem;margin-bottom:1rem}
+.exp-form label{display:grid;gap:.3rem;font-size:.85rem;color:var(--sub)}
+.exp-form .wide{grid-column:1/-1}
+.exp-form input,.exp-form select{font:inherit;font-size:16px;padding:.45rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0}
+.exp-form button{justify-self:start;align-self:end;font:inherit;font-size:.9rem;padding:.5rem 1rem;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+.exp-form button:hover{opacity:.85}
+.exp-form :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.verdict{margin:.4rem 0 0;font-size:.85rem;font-weight:500}
+.verdict.worked{color:var(--ok)}
+.verdict.worse{color:var(--down)}
+.verdict.measuring,.verdict.no_change,.verdict.not_enough_before,.verdict.not_enough_after{color:var(--sub)}
+.inline{display:inline}
+.quiet-btn{font:inherit;font-size:.8rem;margin-top:.4rem;padding:.25rem .6rem;border:1px solid var(--line);border-radius:6px;background:none;color:var(--sub);cursor:pointer}
+.quiet-btn:hover{color:var(--ink)}
 .outages{list-style:none;margin:0;padding:0 1rem}
 .outages li{padding:.85rem 0;border-top:1px solid var(--line)}
 .outages li:first-child{border-top:0}

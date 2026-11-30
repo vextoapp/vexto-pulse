@@ -162,3 +162,73 @@ export function addExperiment(
 export function deleteExperiment(db: DatabaseSync, id: number): boolean {
   return Number(db.prepare('DELETE FROM experiments WHERE id = ? AND verdict IS NULL').run(id).changes) === 1;
 }
+
+export type ExperimentView = {
+  id: number;
+  app: string;
+  change: string;
+  expect: string;
+  metric: Metric;
+  changed_on: string;
+  verdict: Verdict | null;
+  before: Side;
+  after: Side;
+  verdict_on: string;
+};
+
+// Newest change first. Decided rows show their locked numbers; measuring rows show live numbers,
+// with the after side counted up to yesterday (today isn't complete).
+export function listExperiments(db: DatabaseSync, now: number): ExperimentView[] {
+  const yesterday = addDays(utcDay(now), -1);
+  return db
+    .prepare('SELECT * FROM experiments ORDER BY changed_on DESC, id DESC')
+    .all()
+    .map((r) => {
+      const metric = r.metric as Metric;
+      const changedOn = r.changed_on as string;
+      const verdict = (r.verdict as Verdict | null) ?? null;
+      let before: Side;
+      let after: Side;
+      if (verdict) {
+        before = { value: r.before_value as number | null, n: r.before_n as number };
+        after = { value: r.after_value as number | null, n: r.after_n as number };
+      } else {
+        const w = windows(changedOn);
+        before = windowValue(db, r.app as string, metric, ...w.before);
+        const to = w.after[1] < yesterday ? w.after[1] : yesterday;
+        after = to < w.after[0] ? { value: null, n: 0 } : windowValue(db, r.app as string, metric, w.after[0], to);
+      }
+      return {
+        id: r.id as number,
+        app: r.app as string,
+        change: r.change as string,
+        expect: r.expect as string,
+        metric,
+        changed_on: changedOn,
+        verdict,
+        before,
+        after,
+        verdict_on: addDays(changedOn, DECIDE_AFTER),
+      };
+    });
+}
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  worked: 'Worked',
+  no_change: 'No clear change',
+  worse: 'Got worse',
+  not_enough_before: 'Not enough data before the change',
+  not_enough_after: 'Not enough data after the change',
+};
+
+// "2.4 s", "99.50%", "84", "12 a week". Used on /insights and the public page.
+export function formatValue(metric: Metric, v: number | null): string {
+  if (v == null) return 'no data';
+  if (metric === 'response') return `${v.toFixed(1)} s`;
+  if (metric === 'uptime') return `${v.toFixed(2)}%`;
+  if (metric === 'errors' || metric === 'visits') return `${Math.round(v).toLocaleString('en-AU')} a week`;
+  return String(Math.round(v));
+}
+
+export const countLabel = (metric: Metric, n: number) =>
+  PAGESPEED.has(metric) ? `${n} run${n === 1 ? '' : 's'}` : `${n} day${n === 1 ? '' : 's'}`;
