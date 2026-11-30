@@ -241,7 +241,7 @@ const ERRORS: Record<string, string> = {
   CERT_HAS_EXPIRED: 'Certificate expired',
   ERR_TLS_CERT_ALTNAME_INVALID: 'Certificate does not match domain',
 };
-const plainError = (code: string | null) => (code ? (ERRORS[code] ?? code) : 'Failed');
+export const plainError = (code: string | null) => (code ? (ERRORS[code] ?? code) : 'Failed');
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ESC[c]);
