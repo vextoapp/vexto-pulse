@@ -101,3 +101,33 @@ export function decide(metric: Metric, before: Side, after: Side): Verdict {
   const improved = METRICS[metric].better === 'lower' ? diff < 0 : diff > 0;
   return improved ? 'worked' : 'worse';
 }
+
+const DECIDE_AFTER = 29; // days after the change day: the 28th after-day is complete by then
+const MAX_WAIT = 7; // extra days a decision may wait for missing data
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+// Run nightly by the insights job. Locks every due verdict once and returns how many it locked.
+export function decideDue(db: DatabaseSync, now: number): number {
+  const today = utcDay(now);
+  const cf = db.prepare("SELECT ok_at, error FROM job_runs WHERE source = 'cloudflare'").get();
+  const visitsFresh = !!cf && cf.error == null && cf.ok_at != null && utcDay(cf.ok_at as number) === today;
+  const due = db.prepare('SELECT id, app, metric, changed_on FROM experiments WHERE verdict IS NULL').all();
+  const lock = db.prepare(`
+    UPDATE experiments SET verdict = ?, before_value = ?, after_value = ?, before_n = ?, after_n = ?, decided_at = ?
+    WHERE id = ? AND verdict IS NULL
+  `);
+  let locked = 0;
+  for (const e of due) {
+    const changedOn = e.changed_on as string;
+    if (today < addDays(changedOn, DECIDE_AFTER)) continue;
+    const metric = e.metric as Metric;
+    const w = windows(changedOn);
+    const before = windowValue(db, e.app as string, metric, ...w.before);
+    const after = windowValue(db, e.app as string, metric, ...w.after);
+    const stillWaiting = today < addDays(changedOn, DECIDE_AFTER + MAX_WAIT);
+    if (stillWaiting && (!enough(metric, after) || (metric === 'visits' && !visitsFresh))) continue;
+    lock.run(decide(metric, before, after), before.value, after.value, before.n, after.n, now, e.id as number);
+    locked++;
+  }
+  return locked;
+}

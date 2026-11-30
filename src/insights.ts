@@ -7,6 +7,7 @@ import { failedApps, pagespeedDue, runPagespeed } from './pagespeed.ts';
 import { fetchSentryDaily, sentrySlug } from './sentry.ts';
 import { fetchRequests, fetchVisits, fetchZones, normalHost, zoneFor } from './cloudflare.ts';
 import { fetchLastCommit } from './github.ts';
+import { decideDue } from './experiments.ts';
 import { WINDOW_DAYS, recordRun, storeCommit, storeRequests, storeVisits, utcDay } from './usage.ts';
 
 const apps = loadApps();
@@ -138,6 +139,13 @@ try {
           : `${app.name}: perf ${r.performance ?? '-'} a11y ${r.accessibility ?? '-'} bp ${r.best_practices ?? '-'} seo ${r.seo ?? '-'}`,
       );
     }
+  }
+
+  // Experiments (v5): lock every verdict that's due. Runs after Cloudflare, so tonight's visits count.
+  try {
+    console.log(`Experiments: decided ${decideDue(db, Date.now())}`);
+  } catch (err) {
+    console.log(`Experiments: failed: ${message(err)}`);
   }
 } finally {
   db.close();

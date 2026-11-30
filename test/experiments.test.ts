@@ -102,3 +102,61 @@ test('visits need 20% and 10 over 4 weeks', () => {
   assert.equal(decide('visits', s(100), s(110)), 'no_change');
   assert.equal(decide('visits', s(0), s(3)), 'worked');
 });
+
+// ---- Task 2: locking ----
+const { decideDue } = await import('../src/experiments.ts');
+const { recordRun } = await import('../src/usage.ts');
+const D = '2026-12-10';
+const at = (plus: number) => Date.parse(`${addDaysT(D, plus)}T05:00:00Z`);
+function addDaysT(d: string, n: number) { return day(d, n); }
+function withExperiment(metric: string, afterDays = 28) {
+  const db = openDb(':memory:');
+  db.prepare("INSERT INTO experiments (app, change, expect, metric, changed_on, created_at) VALUES ('Kata', 'Moved', 'Faster', ?, ?, 0)").run(metric, D);
+  for (let i = -28; i <= afterDays; i++) {
+    if (i === 0) continue;
+    rollup(db, 'Kata', day(D, i), 288, 288, i < 0 ? 2000 : 500);
+    db.prepare('INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?)').run('Kata', day(D, i), i < 0 ? 1 : 3);
+  }
+  return db;
+}
+const row = (db: DatabaseSync) => ({ ...db.prepare('SELECT * FROM experiments').get() });
+
+test('not decided before day 29', () => {
+  const db = withExperiment('response');
+  assert.equal(decideDue(db, at(28)), 0);
+  assert.equal(row(db).verdict, null);
+  assert.equal(decideDue(db, at(29)), 1);
+  const r = row(db);
+  assert.equal(r.verdict, 'worked');
+  assert.equal(r.before_value, 2);
+  assert.equal(r.after_value, 0.5);
+  assert.equal(r.before_n, 28);
+  assert.equal(r.after_n, 28);
+  assert.equal(r.decided_at, at(29));
+});
+
+test('a locked verdict never changes', () => {
+  const db = withExperiment('response');
+  decideDue(db, at(29));
+  const locked = row(db);
+  db.prepare('UPDATE daily_rollups SET avg_ms = 9000').run();
+  assert.equal(decideDue(db, at(30)), 0);
+  assert.deepEqual(row(db), locked);
+});
+
+test('visits waits while Cloudflare failed today', () => {
+  const db = withExperiment('visits');
+  recordRun(db, 'cloudflare', at(29), 'HTTP 500');
+  assert.equal(decideDue(db, at(29)), 0);
+  recordRun(db, 'cloudflare', at(29), null);
+  assert.equal(decideDue(db, at(29)), 1);
+  assert.equal(row(db).verdict, 'worked');
+});
+
+test('a short after side waits, then locks after 7 days', () => {
+  const db = withExperiment('response', 10);
+  assert.equal(decideDue(db, at(29)), 0);
+  assert.equal(decideDue(db, at(35)), 0);
+  assert.equal(decideDue(db, at(36)), 1);
+  assert.equal(row(db).verdict, 'not_enough_after');
+});
