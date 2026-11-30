@@ -232,5 +232,6 @@ PULSE_DIGEST_WEEK=2026-11-16 npm run digest            # a past week, by its Mon
 - **v2, is it good** (built): weekly PageSpeed scores and daily Sentry error counts on a private insights page.
 - **v3, what should I do** (built): a Monday email with one suggested focus, also kept week by week on `/insights`.
 - **Usage** (built, collecting data): a retire, grow or keep updating call per app from Cloudflare visits and the last GitHub commit, plus request counts for Luna. The first calls appear once apps have 4 full weeks of visits, around 28 December 2026.
-- **v4, make it physical** (not started): one light per app on the Pi (green, amber, red). With 26 apps this needs an addressable LED strip on one pin rather than separate LEDs, so it means buying hardware and likely a driver library.
-- **v5 and beyond** (not started): public changelog, experiment log, roadmap scoring.
+- **v4, tell me when it breaks** (not started): an email through Resend when an outage starts and another when it ends, with how long it lasted. Plus a one-line note you can add to an outage, shown on the public status page.
+- **v5, did it work** (not started): an experiment log. Record a change to an app, what you expect, and the number to watch (visits, PageSpeed or errors). Pulse compares the 4 weeks before with the 4 weeks after and says whether it worked.
+- **Later:** a public changelog from GitHub commits, and roadmap scoring from real visit numbers.
