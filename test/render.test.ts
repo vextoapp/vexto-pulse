@@ -87,3 +87,7 @@ test('an incident without a note has no note element', () => {
   }));
   assert.ok(!html.includes('class="note"'));
 });
+
+test('status footer links to experiments', () => {
+  assert.match(renderPage(status([app('A', 'Family')])), /href="\/experiments"/);
+});

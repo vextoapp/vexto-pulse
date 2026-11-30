@@ -236,6 +236,21 @@ The checker emails you when an outage opens (2 failed checks in a row, so 5 to 1
 - A failed send is logged and retried on the next run. It never affects checks, outages or uptime.
 - Outages from before v4, and apps no longer in `apps.json`, are never emailed.
 
+## Experiments (v5)
+
+`/insights` has an Experiments section. Record a change to an app, what you expect, the number to watch and the day of the change (today, or up to 7 days back). It shows straight away on the public page `/experiments`, marked "measuring".
+
+- **Numbers:** response time, uptime, the four PageSpeed scores, errors (apps with Sentry) and visits (apps with Web Analytics).
+- **Windows:** up to 28 days before the change and 28 days after. The change day itself counts for neither.
+- **A real change** needs to beat normal noise. The thresholds are constants at the top of `src/experiments.ts`:
+  - response time 20%;
+  - uptime 0.5 points;
+  - PageSpeed 10 points;
+  - errors 30% and at least 5 over 4 weeks;
+  - visits 20% and at least 10 over 4 weeks.
+- **Verdict:** the nightly insights job decides on day 29: Worked, No clear change, Got worse, or Not enough data (each side needs 14 days, or 2 PageSpeed runs). It waits up to 7 more days if Cloudflare failed that night or the after side is short.
+- **Locked:** once decided, the verdict and its numbers never change, and the experiment can't be deleted. Failures stay published.
+
 ## Roadmap
 
 - **v1, is it alive** (built): checks every app every 5 minutes, public status page.
@@ -243,5 +258,5 @@ The checker emails you when an outage opens (2 failed checks in a row, so 5 to 1
 - **v3, what should I do** (built): a Monday email with one suggested focus, also kept week by week on `/insights`.
 - **Usage** (built, collecting data): a retire, grow or keep updating call per app from Cloudflare visits and the last GitHub commit, plus request counts for Luna. The first calls appear once apps have 4 full weeks of visits, around 28 December 2026.
 - **v4, tell me when it breaks** (built): an email through Resend when an outage starts and another when it ends, with how long it lasted. Plus a one-line note you can add to an outage on `/insights`, shown on the public status page (see [Alerts](#alerts-v4)).
-- **v5, did it work** (not started): an experiment log. Record a change to an app, what you expect, and the number to watch (visits, PageSpeed or errors). Pulse compares the 4 weeks before with the 4 weeks after and says whether it worked.
+- **v5, did it work** (built): an experiment log. Record a change to an app, what you expect, and the number to watch. Pulse compares the 4 weeks before with the 4 weeks after and locks a verdict, shown publicly at `/experiments` (see [Experiments](#experiments-v5)).
 - **Later:** a public changelog from GitHub commits, and roadmap scoring from real visit numbers.

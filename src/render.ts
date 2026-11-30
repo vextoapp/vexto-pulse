@@ -82,7 +82,7 @@ ${HEAD_ICONS}
     </div>
   </section>
 
-  <footer>Built and run by <a href="https://mohammadsyed.com">Mohammad Syed</a>. Data as JSON at <a href="/api/status">/api/status</a>.</footer>
+  <footer>Built and run by <a href="https://mohammadsyed.com">Mohammad Syed</a>. <a href="/experiments">Experiments</a>: what I changed and whether it worked. Data as JSON at <a href="/api/status">/api/status</a>.</footer>
 </main>
 <script>${SCRIPT}</script>
 </body>
@@ -308,7 +308,7 @@ export const HEAD_ICONS = `<link rel="icon" href="/favicon.svg" type="image/svg+
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1110" media="(prefers-color-scheme: dark)">`;
 
-const CSS = `${TOKENS_CSS}
+export const CSS = `${TOKENS_CSS}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}

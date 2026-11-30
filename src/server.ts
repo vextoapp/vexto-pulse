@@ -1,4 +1,4 @@
-// Long-running web server: GET / (status page), GET /api/status (JSON), /insights (GET, and POST for
+// Long-running web server: GET / (status page), GET /api/status (JSON), GET /experiments, /insights (GET, and POST for
 // outage notes) and the static files.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -11,6 +11,8 @@ import { renderInsights, type WeekView } from './render-insights.ts';
 import { getStored, listWeeks } from './digest-model.ts';
 import { STATIC } from './static-files.ts';
 import { handleInsightsPost } from './insights-post.ts';
+import { listExperiments } from './experiments.ts';
+import { renderExperiments } from './render-experiments.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -41,7 +43,7 @@ const server = createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/insights') {
     handleInsightsPost(req, db, apps, ORIGIN, Date.now())
       .then(({ status, location }) => {
-        if (!location) return send(status, 'text/plain', status === 403 ? 'Forbidden' : 'Could not save the note');
+        if (!location) return send(status, 'text/plain', status === 403 ? 'Forbidden' : 'Could not save that. Go back and check the form.');
         res.writeHead(status, { 'cache-control': 'no-store', location });
         res.end();
       })
@@ -66,6 +68,7 @@ const server = createServer((req, res) => {
       return res.end(req.method === 'HEAD' ? undefined : file.body);
     }
     if (path === '/api/status') return send(200, 'application/json', JSON.stringify(getStatus(db, apps)));
+    if (path === '/experiments') return send(200, 'text/html; charset=utf-8', renderExperiments(listExperiments(db, Date.now())));
     // Private: Cloudflare Access guards this path at the edge. Never cache or index it. Match the raw
     // path, not the parsed one, so /x/%2e%2e/insights can't reach it past Access's path rule.
     if (path === '/insights' && (req.url ?? '').split('?')[0] === '/insights') {
