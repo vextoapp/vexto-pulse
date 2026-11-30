@@ -21,7 +21,7 @@ const digest = (over: Partial<Digest> = {}): Digest => ({
 const view = (latest: Digest | null, over: Partial<WeekView> = {}): WeekView => ({
   latest, shown: latest, weeks: latest ? [{ key: latest.week, label: latest.label }] : [], selected: latest?.week ?? null, sendError: null, ...over,
 });
-const noUsage = (n: number): Usage => ({ total: n, reporting: 0, ready: 0, paused: null, apps: [] });
+const noUsage = (n: number): Usage => ({ total: n, reporting: 0, ready: 0, paused: null, apps: [], requests: [] });
 const page = (rows: InsightRow[], w: WeekView, usage = noUsage(rows.length)) => renderInsights({ generated_at: NOW, rows, usage }, w);
 const eclipsend = row({ name: 'EclipSend', url: 'https://eclipsend.vexto.app', scores: { ...good, accessibility: 84 } });
 const focusWeek = digest({ focus: a11y('EclipSend', 84), attention: [a11y('EclipSend', 84)] });
@@ -97,7 +97,7 @@ test('missing scores show a dash and a note', () => {
 const DAY = 86_400_000;
 const use = (app: string, over: Partial<AppUsage> = {}): AppUsage => ({ app, state: 'ready', visits28: 0, committed_at: null, commit_note: 'no repo linked', call: null, ...over });
 const usage = (apps: AppUsage[], over: Partial<Usage> = {}): Usage => ({
-  total: 26, reporting: apps.filter((a) => a.state !== 'none').length, ready: apps.filter((a) => a.state === 'ready').length, paused: null, apps, ...over,
+  total: 26, reporting: apps.filter((a) => a.state !== 'none').length, ready: apps.filter((a) => a.state === 'ready').length, paused: null, apps, requests: [], ...over,
 });
 
 test('the usage card without ready apps keeps the honest placeholder', () => {

@@ -2,7 +2,7 @@
 // last GitHub commit. Pulse only suggests; it never acts. Thresholds live here so they're easy to revisit.
 import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
-import { type DayVisits, normalHost } from './cloudflare.ts';
+import { type DayRequests, type DayVisits, normalHost } from './cloudflare.ts';
 import type { CommitResult } from './github.ts';
 
 const DAY_MS = 86_400_000;
@@ -27,7 +27,8 @@ export type Usage = {
   reporting: number;
   ready: number;
   paused: { ok_at: number | null; error: string | null } | null; // set: the numbers are too old for calls
-  apps: AppUsage[];
+  apps: AppUsage[]; // apps that use Web Analytics; total, reporting and ready count only these
+  requests: { app: string; requests28: number }[]; // apps with `requests: true` that have rows
 };
 
 export const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -51,6 +52,13 @@ export function storeVisits(db: DatabaseSync, apps: App[], visits: Map<string, D
     for (const d of days) upsert.run(app.name, d.day, d.visits);
   }
   return matched;
+}
+
+export function storeRequests(db: DatabaseSync, app: string, days: DayRequests[]): void {
+  const upsert = db.prepare(
+    'INSERT INTO requests_daily (app, day, requests) VALUES (?, ?, ?) ON CONFLICT (app, day) DO UPDATE SET requests = excluded.requests',
+  );
+  for (const d of days) upsert.run(app, d.day, d.requests);
 }
 
 // A failed read keeps the last known date, so one bad day doesn't erase it.
@@ -101,7 +109,14 @@ export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
     return c.committed_at == null ? { at: null, note: 'no commits yet' } : { at: c.committed_at as number, note: null };
   };
 
-  const out = apps.map((app): AppUsage => {
+  const requestsQ = db.prepare('SELECT count(*) AS n, sum(requests) AS r FROM requests_daily WHERE app = ? AND day BETWEEN ? AND ?');
+  const requests = apps
+    .filter((a) => a.requests)
+    .map((a) => ({ app: a.name, row: requestsQ.get(a.name, from, to)! }))
+    .filter(({ row }) => (row.n as number) > 0)
+    .map(({ app, row }) => ({ app, requests28: row.r as number }));
+
+  const out = apps.filter((a) => !a.requests).map((app): AppUsage => {
     const r = visitsQ.get({ app: app.name, from, to })!;
     const first = r.first as string | null;
     const last = r.last as string | null;
@@ -117,10 +132,11 @@ export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
   });
 
   return {
-    total: apps.length,
+    total: out.length,
     reporting: out.filter((a) => a.state !== 'none').length,
     ready: out.filter((a) => a.state === 'ready').length,
     paused,
     apps: out,
+    requests,
   };
 }

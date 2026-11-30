@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.ts';
-import { getUsage, recordRun, storeCommit, storeVisits, usageCall } from '../src/usage.ts';
+import { getUsage, recordRun, storeCommit, storeRequests, storeVisits, usageCall } from '../src/usage.ts';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-11-29T12:00:00Z');
@@ -137,4 +137,21 @@ test('an empty repo says no commits yet', () => {
   seed('A', range(1, 30));
   storeCommit(db, 'A', { committed_at: null, error: null }, NOW);
   assert.equal(getUsage(db, [app('A', undefined, 'a')], NOW).apps[0].commit_note, 'no commits yet');
+});
+
+test('request-count apps sit outside the visit counts and report their 28-day requests', () => {
+  const { db, seed } = setup();
+  seed('A', range(1, 30));
+  storeRequests(db, 'Luna', [{ day: day(0), requests: 999 }, { day: day(1), requests: 2233 }, { day: day(28), requests: 24 }, { day: day(29), requests: 5 }]);
+  storeRequests(db, 'Luna', [{ day: day(1), requests: 2240 }]);
+  const luna = { ...app('Luna'), requests: true as const };
+  const u = getUsage(db, [app('A'), luna], NOW);
+  assert.deepEqual(u.apps.map((a) => a.app), ['A']);
+  assert.equal(u.total, 1);
+  assert.deepEqual(u.requests, [{ app: 'Luna', requests28: 2264 }]);
+});
+
+test('a request-count app with no rows yet is left out of requests', () => {
+  const { db } = setup();
+  assert.deepEqual(getUsage(db, [{ ...app('Luna'), requests: true as const }], NOW).requests, []);
 });
