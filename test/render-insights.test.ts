@@ -201,3 +201,17 @@ test('a request-count app with under 4 weeks of data says since when', () => {
   const html = page([row({})], view(null), usage([], { requests: [{ app: 'Luna', requests28: 4400, since: '2026-11-28' }] }));
   assert.match(html, /Luna has no analytics, by design: 4,400 requests since 28 Nov\./);
 });
+
+test('the footer counts collecting apps on their own, not as having no call', () => {
+  const u = usage([
+    use('Kata', { visits28: 412, call: 'grow' }),
+    use('Quiet', { visits28: 20 }),
+    use('New1', { state: 'collecting', visits28: 30 }),
+    use('New2', { state: 'collecting', visits28: 5 }),
+  ]);
+  const html = page([row({})], view(null), u);
+  assert.match(html, /1 more app has no call\. 2 are still collecting their first 4 weeks of visits\./);
+  const one = page([row({})], view(null), usage([use('Kata', { visits28: 412, call: 'grow' }), use('New1', { state: 'collecting' })]));
+  assert.match(one, /1 is still collecting its first 4 weeks of visits\./);
+  assert.doesNotMatch(one, /has no call/);
+});

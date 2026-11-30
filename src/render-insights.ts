@@ -183,11 +183,13 @@ function usageSection(u: Usage, now: number): string {
       return `<div class="call"><h3><i class="${c.dot}"></i>${c.title} <span>${apps.length}</span></h3><p>${c.blurb}</p>
         <ul>${apps.map((a) => `<li><b>${esc(a.app)}</b> ${plural(a.visits28, 'visit', 'visits')} in 4 weeks, ${commitAge(a.committed_at, a.commit_note, now)}</li>`).join('')}</ul></div>`;
     }).join('');
-    const quiet = u.apps.filter((a) => !a.call && (a.state === 'ready' || a.state === 'collecting')).length;
+    const quiet = u.apps.filter((a) => !a.call && a.state === 'ready').length;
+    const collecting = u.apps.filter((a) => a.state === 'collecting').length;
     const stopped = u.apps.filter((a) => a.state === 'stopped');
     const none = u.apps.filter((a) => a.state === 'none').length;
     const foot = [
       quiet ? `${plural(quiet, 'more app has', 'more apps have')} no call.` : '',
+      collecting ? `${collecting === 1 ? '1 is still collecting its' : `${collecting} are still collecting their`} first 4 weeks of visits.` : '',
       none ? `${none} ${none === 1 ? 'isn’t' : 'aren’t'} reporting visits yet.` : '',
       stopped.length ? `${stopped.length} stopped reporting, so check ${stopped.length === 1 ? 'its' : 'their'} analytics snippet: ${stopped.map((a) => esc(a.app)).join(', ')}.` : '',
     ].filter(Boolean).join(' ');
