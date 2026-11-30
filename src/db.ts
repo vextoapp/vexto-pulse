@@ -74,6 +74,24 @@ export function openDb(path = process.env.PULSE_DB ?? 'data/pulse.db'): Database
       PRIMARY KEY (app, day)
     ) STRICT;
 
+    -- Experiments (v5). changed_on is a UTC day. The verdict columns stay null while measuring and
+    -- never change once set.
+    CREATE TABLE IF NOT EXISTS experiments (
+      id           INTEGER PRIMARY KEY,
+      app          TEXT NOT NULL,
+      change       TEXT NOT NULL,
+      expect       TEXT NOT NULL,
+      metric       TEXT NOT NULL,
+      changed_on   TEXT NOT NULL,
+      created_at   INTEGER NOT NULL,
+      verdict      TEXT,
+      before_value REAL,
+      after_value  REAL,
+      before_n     INTEGER,
+      after_n      INTEGER,
+      decided_at   INTEGER
+    ) STRICT;
+
     -- Cloudflare Web Analytics visits per app per UTC day. Days with no visits have no row.
     CREATE TABLE IF NOT EXISTS visits_daily (
       app    TEXT NOT NULL,

@@ -1,0 +1,103 @@
+// Experiment log (v5): Mo records a change to an app and the number it should move. Pulse compares
+// up to 28 days before with 28 days after (the change day itself counts for neither) and, about 4
+// weeks later, locks a verdict. The thresholds below are the "bigger than normal noise" rules.
+import type { DatabaseSync } from 'node:sqlite';
+import type { App } from './config.ts';
+
+export type Metric = 'response' | 'uptime' | 'performance' | 'accessibility' | 'best_practices' | 'seo' | 'errors' | 'visits';
+export type Verdict = 'worked' | 'no_change' | 'worse' | 'not_enough_before' | 'not_enough_after';
+export type Side = { value: number | null; n: number };
+
+export const METRICS: Record<Metric, { label: string; better: 'lower' | 'higher' }> = {
+  response: { label: 'Response time', better: 'lower' },
+  uptime: { label: 'Uptime', better: 'higher' },
+  performance: { label: 'PageSpeed performance', better: 'higher' },
+  accessibility: { label: 'PageSpeed accessibility', better: 'higher' },
+  best_practices: { label: 'PageSpeed best practices', better: 'higher' },
+  seo: { label: 'PageSpeed SEO', better: 'higher' },
+  errors: { label: 'Errors', better: 'lower' },
+  visits: { label: 'Visits', better: 'higher' },
+};
+
+const PAGESPEED = new Set<Metric>(['performance', 'accessibility', 'best_practices', 'seo']);
+export const MIN_DAYS = 14;
+export const MIN_RUNS = 2;
+const RESPONSE_PCT = 0.2;
+const UPTIME_POINTS = 0.5;
+const PAGESPEED_POINTS = 10;
+const ERRORS = { pct: 0.3, floor: 5 }; // floor: errors over 4 weeks
+const VISITS = { pct: 0.2, floor: 10 }; // floor: visits over 4 weeks
+const EPS = 1e-9; // so 2.0 → 1.6 s counts as exactly 20%
+
+const DAY_MS = 86_400_000;
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+export function windows(changedOn: string): { before: [string, string]; after: [string, string] } {
+  return { before: [addDays(changedOn, -28), addDays(changedOn, -1)], after: [addDays(changedOn, 1), addDays(changedOn, 28)] };
+}
+
+export function offeredMetrics(db: DatabaseSync, app: App): Metric[] {
+  const out: Metric[] = ['response', 'uptime', 'performance', 'accessibility', 'best_practices', 'seo'];
+  if (db.prepare('SELECT 1 FROM sentry_daily WHERE app = ? LIMIT 1').get(app.name)) out.push('errors');
+  if (!app.requests) out.push('visits');
+  return out;
+}
+
+const side = (value: number | null, n: number): Side => ({ value: n ? value : null, n });
+
+// from and to are UTC days, both included.
+export function windowValue(db: DatabaseSync, app: string, metric: Metric, from: string, to: string): Side {
+  if (metric === 'response') {
+    const r = db
+      .prepare('SELECT count(*) AS n, sum(avg_ms * checks) / sum(checks) / 1000.0 AS v FROM daily_rollups WHERE app = ? AND day BETWEEN ? AND ? AND checks > 0 AND avg_ms IS NOT NULL')
+      .get(app, from, to)!;
+    return side(r.v as number | null, r.n as number);
+  }
+  if (metric === 'uptime') {
+    const r = db
+      .prepare('SELECT count(*) AS n, 100.0 * sum(ok_checks) / sum(checks) AS v FROM daily_rollups WHERE app = ? AND day BETWEEN ? AND ? AND checks > 0')
+      .get(app, from, to)!;
+    return side(r.v as number | null, r.n as number);
+  }
+  if (PAGESPEED.has(metric)) {
+    // metric is one of four fixed column names, never user text.
+    const r = db
+      .prepare(`SELECT count(*) AS n, avg(${metric}) AS v FROM pagespeed WHERE app = ? AND ts >= ? AND ts < ? AND error IS NULL AND ${metric} IS NOT NULL`)
+      .get(app, Date.parse(`${from}T00:00:00Z`), Date.parse(`${addDays(to, 1)}T00:00:00Z`))!;
+    return side(r.v as number | null, r.n as number);
+  }
+  if (metric === 'errors') {
+    const r = db.prepare('SELECT count(*) AS n, sum(errors) AS s FROM sentry_daily WHERE app = ? AND day BETWEEN ? AND ?').get(app, from, to)!;
+    const n = r.n as number;
+    return side(n ? ((r.s as number) / n) * 7 : null, n);
+  }
+  // Visits: a day with no row is 0 visits, but only from the app's first row ever.
+  const first = db.prepare('SELECT min(day) AS d FROM visits_daily WHERE app = ?').get(app)!.d as string | null;
+  const start = first && first > from ? first : from;
+  if (!first || start > to) return side(null, 0);
+  const n = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MS) + 1;
+  const sum = (db.prepare('SELECT coalesce(sum(visits), 0) AS s FROM visits_daily WHERE app = ? AND day BETWEEN ? AND ?').get(app, start, to)!.s as number);
+  return side((sum / n) * 7, n);
+}
+
+const enough = (metric: Metric, s: Side) => s.value != null && s.n >= (PAGESPEED.has(metric) ? MIN_RUNS : MIN_DAYS);
+
+export function decide(metric: Metric, before: Side, after: Side): Verdict {
+  if (!enough(metric, before)) return 'not_enough_before';
+  if (!enough(metric, after)) return 'not_enough_after';
+  const b = before.value!;
+  const a = after.value!;
+  const diff = a - b;
+  const rel = b === 0 ? Infinity : Math.abs(diff) / b; // nothing before: only the floor decides
+  let real: boolean;
+  if (metric === 'response') real = rel >= RESPONSE_PCT - EPS;
+  else if (metric === 'uptime') real = Math.abs(diff) >= UPTIME_POINTS - EPS;
+  else if (PAGESPEED.has(metric)) real = Math.abs(diff) >= PAGESPEED_POINTS - EPS;
+  else {
+    const rule = metric === 'errors' ? ERRORS : VISITS;
+    real = rel >= rule.pct - EPS && Math.abs(diff) * 4 >= rule.floor - EPS;
+  }
+  if (!real || diff === 0) return 'no_change';
+  const improved = METRICS[metric].better === 'lower' ? diff < 0 : diff > 0;
+  return improved ? 'worked' : 'worse';
+}
