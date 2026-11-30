@@ -90,7 +90,8 @@ export function parseRequests(json: unknown): DayRequests[] {
   if (!zone) throw new Error('Cloudflare: zone not found');
   const days = new Map<string, number>();
   for (const r of zone.httpRequestsAdaptiveGroups ?? []) {
-    if (r.dimensions?.date) days.set(r.dimensions.date, (days.get(r.dimensions.date) ?? 0) + (r.count ?? 0));
+    const day = r.dimensions?.date;
+    if (day) days.set(day, (days.get(day) ?? 0) + (r.count ?? 0));
   }
   return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([day, requests]) => ({ day, requests }));
 }

@@ -152,7 +152,12 @@ function commitAge(at: number | null, note: string | null, now: number): string 
 function usageSection(u: Usage, now: number): string {
   // Apps with no analytics by design get a rough traffic level, never a call.
   const requests = u.requests
-    .map((r) => `<p class="small">${esc(r.app)} has no analytics, by design: ${plural(r.requests28, 'request', 'requests')} ${r.since ? `since ${new Date(`${r.since}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : 'in 4 weeks'}. Requests count every hit, including bots and page files, so read this as a rough level of traffic, not visits.</p>`)
+    .map((r) => {
+      const when = r.since
+        ? `since ${new Date(`${r.since}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`
+        : 'in 4 weeks';
+      return `<p class="small">${esc(r.app)} has no analytics, by design: ${plural(r.requests28, 'request', 'requests')} ${when}. Requests count every hit, including bots and page files, so read this as a rough level of traffic, not visits.</p>`;
+    })
     .join('');
   let body: string;
   if (u.paused && (u.paused.ok_at != null || u.paused.error)) {
