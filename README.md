@@ -112,7 +112,7 @@ sed -i 's#/home/pi/#/home/mo/#g; s#^User=pi#User=mo#' deploy/*.service
 cd ~/vexto-pulse && ./deploy.sh
 ```
 
-This pulls, runs `npm ci`, builds and restarts the web server. The checker uses the new build on its next run. If you change the unit files, repeat step 4.
+This pulls, runs `npm ci`, builds and restarts the web server. The checker timer is paused during the build (a check already running finishes first) and starts again afterwards, even if the build fails. If you change the unit files, repeat step 4.
 
 ### Make it public at status.vexto.app
 
