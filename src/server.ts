@@ -41,8 +41,9 @@ const server = createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/insights') {
     handleNotePost(req, db, apps, ORIGIN)
       .then(({ status, location }) => {
-        res.writeHead(status, { 'cache-control': 'no-store', ...(location ? { location } : { 'content-type': 'text/plain' }) });
-        res.end(location ? undefined : status === 403 ? 'Forbidden' : 'Could not save the note');
+        if (!location) return send(status, 'text/plain', status === 403 ? 'Forbidden' : 'Could not save the note');
+        res.writeHead(status, { 'cache-control': 'no-store', location });
+        res.end();
       })
       .catch((err) => {
         console.error(err);
