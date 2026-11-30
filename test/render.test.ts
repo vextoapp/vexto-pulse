@@ -72,3 +72,18 @@ test('the status page links the icons and manifest', () => {
   assert.equal(html.match(/content="#ffffff"/g)?.length, 1);
   assert.equal(html.match(/content="#0f1110"/g)?.length, 1);
 });
+
+test('an incident note shows under its sentence, escaped', () => {
+  const html = renderPage(status([app('Kata', 'Family')], {
+    incidents: [{ app: 'Kata', started_at: NOW - 3_600_000, ended_at: NOW - 1_800_000, duration_s: 1800, note: '<script>x</script> "hi"' }],
+  }));
+  assert.ok(html.includes('<p class="note">&lt;script&gt;x&lt;/script&gt; &quot;hi&quot;</p>'));
+  assert.ok(!html.includes('<script>x'));
+});
+
+test('an incident without a note has no note element', () => {
+  const html = renderPage(status([app('Kata', 'Family')], {
+    incidents: [{ app: 'Kata', started_at: NOW - 3_600_000, ended_at: NOW - 1_800_000, duration_s: 1800, note: null }],
+  }));
+  assert.ok(!html.includes('class="note"'));
+});

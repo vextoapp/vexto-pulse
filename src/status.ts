@@ -25,7 +25,7 @@ export type AppStatus = {
   days: DayState[]; // last 30 UTC days, oldest first
 };
 
-export type Incident = { app: string; started_at: number; ended_at: number | null; duration_s: number | null };
+export type Incident = { app: string; started_at: number; ended_at: number | null; duration_s: number | null; note: string | null };
 
 export type Status = {
   generated_at: number;
@@ -81,7 +81,7 @@ export function getStatus(db: DatabaseSync, apps: App[], now = Date.now()): Stat
   // Only apps still in apps.json, so a removed app's open incident doesn't show as ongoing forever.
   const incidents = db
     .prepare(
-      `SELECT app, started_at, ended_at, duration_s FROM incidents
+      `SELECT app, started_at, ended_at, duration_s, note FROM incidents
        WHERE app IN (SELECT value FROM json_each(?)) AND (ended_at IS NULL OR ended_at >= ?)
        ORDER BY started_at DESC LIMIT 10`,
     )

@@ -55,3 +55,15 @@ test('recent problems only include incidents from the last 30 days', async () =>
   const s = getStatus(db, [{ name: 'A', url: 'https://a.vexto.app', category: 'Family', description: 'A' }], NOW);
   assert.deepEqual(s.incidents.map((i) => i.started_at), [NOW - 2 * DAY]);
 });
+
+test('incidents include their note', async () => {
+  const { openDb } = await import('../src/db.ts');
+  const { getStatus } = await import('../src/status.ts');
+  const db = openDb(':memory:');
+  const apps = [{ name: 'Kata', url: 'https://kata.vexto.app', category: 'Test', description: 'x' }];
+  const now = Date.now();
+  db.prepare("INSERT INTO incidents (app, started_at, ended_at, duration_s, note) VALUES ('Kata', ?, ?, 60, 'Railway restart')").run(now - 120_000, now - 60_000);
+  db.prepare("INSERT INTO incidents (app, started_at) VALUES ('Kata', ?)").run(now - 30_000);
+  const notes = getStatus(db, apps).incidents.map((i) => i.note);
+  assert.deepEqual(notes, [null, 'Railway restart']);
+});
