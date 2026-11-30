@@ -5,9 +5,9 @@ import { loadApps } from './config.ts';
 import { openDb } from './db.ts';
 import { failedApps, pagespeedDue, runPagespeed } from './pagespeed.ts';
 import { fetchSentryDaily, sentrySlug } from './sentry.ts';
-import { fetchVisits } from './cloudflare.ts';
+import { fetchRequests, fetchVisits, fetchZones, normalHost, zoneFor } from './cloudflare.ts';
 import { fetchLastCommit } from './github.ts';
-import { WINDOW_DAYS, recordRun, storeCommit, storeVisits, utcDay } from './usage.ts';
+import { WINDOW_DAYS, recordRun, storeCommit, storeRequests, storeVisits, utcDay } from './usage.ts';
 
 const apps = loadApps();
 const db = openDb();
@@ -66,6 +66,27 @@ try {
       } catch (e) {
         console.log(`Cloudflare: couldn't record the failure: ${message(e)}`);
       }
+    }
+  }
+
+  // Cloudflare request counts for apps with no Web Analytics by design (Luna). Information only.
+  const requestApps = apps.filter((a) => a.requests);
+  if (cfToken && requestApps.length) {
+    try {
+      const zones = await fetchZones(cfToken);
+      for (const app of requestApps) {
+        const host = normalHost(new URL(app.url).host);
+        const zone = zoneFor(host, zones);
+        if (!zone) {
+          console.log(`${app.name}: requests skipped (no Cloudflare zone for ${host})`);
+          continue;
+        }
+        const days = await fetchRequests(cfToken, zone.id, host, utcDay(ts - WINDOW_DAYS * 86_400_000), utcDay(ts - 86_400_000));
+        storeRequests(db, app.name, days);
+        console.log(`${app.name}: ${days.reduce((n, d) => n + d.requests, 0)} requests over ${days.length} days`);
+      }
+    } catch (err) {
+      console.log(`Cloudflare requests: failed: ${message(err)}`);
     }
   }
 

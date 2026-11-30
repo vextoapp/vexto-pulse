@@ -150,6 +150,10 @@ function commitAge(at: number | null, note: string | null, now: number): string 
 }
 
 function usageSection(u: Usage, now: number): string {
+  // Apps with no analytics by design get a rough traffic level, never a call.
+  const requests = u.requests
+    .map((r) => `<p class="small">${esc(r.app)} has no analytics, by design: ${plural(r.requests28, 'request', 'requests')} in 4 weeks. Requests count every hit, including bots and page files, so read this as a rough level of traffic, not visits.</p>`)
+    .join('');
   let body: string;
   if (u.paused && (u.paused.ok_at != null || u.paused.error)) {
     // Calls are held: a few failed reads would otherwise shrink the sums into false Retire calls.
@@ -165,6 +169,7 @@ function usageSection(u: Usage, now: number): string {
       <p>Pulse reads visits from Cloudflare Web Analytics and your last commit from GitHub. An app gets a call once it has 4 weeks of visits.</p>
       <div class="meter" role="img" aria-label="${u.reporting} of ${u.total} apps reporting visits"><span class="fill" style="width:${share}%"></span></div>
       <p class="small">${u.reporting} of ${u.total} apps reporting visits. Calls start once an app has 4 weeks of visits.</p>
+      ${requests}
     </div>`;
   } else {
     const groups = CALLS.map((c) => {
@@ -181,7 +186,7 @@ function usageSection(u: Usage, now: number): string {
       none ? `${none} ${none === 1 ? 'isn’t' : 'aren’t'} reporting visits yet.` : '',
       stopped.length ? `${stopped.length} stopped reporting, so check ${stopped.length === 1 ? 'its' : 'their'} analytics snippet: ${stopped.map((a) => esc(a.app)).join(', ')}.` : '',
     ].filter(Boolean).join(' ');
-    body = `<div class="card calls">${groups || '<p>No app needs a call this month.</p>'}${foot ? `<p class="small">${foot}</p>` : ''}</div>`;
+    body = `<div class="card calls">${groups || '<p>No app needs a call this month.</p>'}${foot ? `<p class="small">${foot}</p>` : ''}${requests}</div>`;
   }
   return `<section aria-labelledby="calls-h">
     <h2 id="calls-h">Retire, grow or keep updating</h2>
@@ -228,6 +233,7 @@ const REFERENCE = `<details>
       <li>If Pulse hasn’t read Cloudflare for 3 days, every call is paused, so a gap never looks like nobody visiting.</li>
       <li>If GitHub can’t be read for an app, or the app has no repo, its commit date counts as unknown and only Grow can fire.</li>
       <li>Visits are Cloudflare’s estimates and include your own. Pulse never acts on a call.</li>
+      <li>An app with no analytics by design, like Luna, shows Cloudflare’s request count instead, as information only. It never gets a call.</li>
     </ul>
   </div>
 </details>`;

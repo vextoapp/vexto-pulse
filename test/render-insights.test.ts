@@ -184,3 +184,15 @@ test('with only a removed app in the digest, the page says nothing to fix consis
   assert.match(html, /Nothing to fix this week\./);
   assert.match(html, /Nothing needs you this week\./);
 });
+
+test('a request-count app gets an information line, never a call', () => {
+  const luna = [{ app: 'Luna', requests28: 2257 }];
+  const line = /Luna has no analytics, by design: 2,257 requests in 4 weeks\. Requests count every hit, including bots and page files, so read this as a rough level of traffic, not visits\./;
+  assert.match(page([row({})], view(null), usage([use('A', { state: 'none' })], { requests: luna })), line);
+  assert.match(page([row({})], view(null), usage([use('Kata', { visits28: 412, call: 'grow' })], { requests: luna })), line);
+  assert.doesNotMatch(page([row({})], view(null), usage([], { requests: luna, paused: { ok_at: NOW - 5 * DAY, error: null } })), /Luna has no analytics/);
+});
+
+test('request-count app names are escaped', () => {
+  assert.match(page([row({})], view(null), usage([], { requests: [{ app: '<b>L', requests28: 1 }] })), /&lt;b&gt;L has no analytics, by design: 1 request in 4 weeks/);
+});
