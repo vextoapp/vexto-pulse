@@ -38,3 +38,9 @@ test('parseVisits rounds fractional visit estimates', () => {
 test('parseVisits throws when the account is not found', () => {
   assert.throws(() => parseVisits({ data: { viewer: { accounts: [] } }, errors: null }), /Cloudflare: account not found/);
 });
+
+test('parseVisits skips the old Stackmark site so visits are not counted twice', () => {
+  const row = (v: number, siteTag: string) => ({ sum: { visits: v }, dimensions: { date: '2026-11-28', requestHost: 'stackmark.dev', siteTag } });
+  const json = { data: { viewer: { accounts: [{ rumPageloadEventsAdaptiveGroups: [row(5, '85b6143bb4394d0dba457ab66fbcc31a'), row(5, '16d0171d08f24a6299d7e4a801707e26')] }] } } };
+  assert.deepEqual(parseVisits(json).get('stackmark.dev'), [{ day: '2026-11-28', visits: 5 }]);
+});

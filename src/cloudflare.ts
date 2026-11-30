@@ -8,12 +8,15 @@ const QUERY = `query ($account: String!, $from: Date!, $to: Date!) {
   viewer { accounts(filter: { accountTag: $account }) {
     rumPageloadEventsAdaptiveGroups(limit: 5000, filter: { date_geq: $from, date_leq: $to }) {
       sum { visits }
-      dimensions { date requestHost }
+      dimensions { date requestHost siteTag }
     }
   } }
 }`;
 
-type Row = { sum?: { visits?: number }; dimensions?: { date?: string; requestHost?: string } };
+type Row = { sum?: { visits?: number }; dimensions?: { date?: string; requestHost?: string; siteTag?: string } };
+
+// Web Analytics sites whose visits are ignored. stackmark.dev's older site may double-count until it's deleted.
+const IGNORED_SITES = new Set(['16d0171d08f24a6299d7e4a801707e26']);
 type Response = { data?: { viewer?: { accounts?: { rumPageloadEventsAdaptiveGroups?: Row[] }[] } } | null; errors?: { message?: string }[] | null };
 
 // Hosts are lower-cased with any trailing dot removed, so they match apps.json however they're written.
@@ -29,7 +32,7 @@ export function parseVisits(json: unknown): Map<string, DayVisits[]> {
   for (const r of account.rumPageloadEventsAdaptiveGroups ?? []) {
     const host = r.dimensions?.requestHost;
     const day = r.dimensions?.date;
-    if (!host || !day) continue;
+    if (!host || !day || IGNORED_SITES.has(r.dimensions?.siteTag ?? '')) continue;
     const key = normalHost(host);
     const days = byHost.get(key) ?? new Map<string, number>();
     days.set(day, (days.get(day) ?? 0) + (r.sum?.visits ?? 0));
