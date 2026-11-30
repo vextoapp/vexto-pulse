@@ -1,5 +1,5 @@
 // Long-running web server: GET / (status page), GET /api/status (JSON), GET /experiments, /insights (GET, and POST for
-// outage notes) and the static files.
+// outage notes and experiments) and the static files.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { loadApps } from './config.ts';

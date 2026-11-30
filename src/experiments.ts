@@ -3,6 +3,7 @@
 // weeks later, locks a verdict. The thresholds below are the "bigger than normal noise" rules.
 import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
+import { utcDay } from './usage.ts';
 
 export type Metric = 'response' | 'uptime' | 'performance' | 'accessibility' | 'best_practices' | 'seo' | 'errors' | 'visits';
 export type Verdict = 'worked' | 'no_change' | 'worse' | 'not_enough_before' | 'not_enough_after';
@@ -104,7 +105,6 @@ export function decide(metric: Metric, before: Side, after: Side): Verdict {
 
 const DECIDE_AFTER = 29; // days after the change day: the 28th after-day is complete by then
 const MAX_WAIT = 7; // extra days a decision may wait for missing data
-const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 // Run nightly by the insights job. Locks every due verdict once and returns how many it locked.
 export function decideDue(db: DatabaseSync, now: number): number {
@@ -186,7 +186,7 @@ export function listExperiments(db: DatabaseSync, now: number): ExperimentView[]
     .map((r) => {
       const metric = r.metric as Metric;
       const changedOn = r.changed_on as string;
-      const verdict = (r.verdict as Verdict | null) ?? null;
+      const verdict = r.verdict as Verdict | null;
       let before: Side;
       let after: Side;
       if (verdict) {
@@ -196,7 +196,7 @@ export function listExperiments(db: DatabaseSync, now: number): ExperimentView[]
         const w = windows(changedOn);
         before = windowValue(db, r.app as string, metric, ...w.before);
         const to = w.after[1] < yesterday ? w.after[1] : yesterday;
-        after = to < w.after[0] ? { value: null, n: 0 } : windowValue(db, r.app as string, metric, w.after[0], to);
+        after = to < w.after[0] ? side(null, 0) : windowValue(db, r.app as string, metric, w.after[0], to);
       }
       return {
         id: r.id as number,
