@@ -28,7 +28,7 @@ export type Usage = {
   ready: number;
   paused: { ok_at: number | null; error: string | null } | null; // set: the numbers are too old for calls
   apps: AppUsage[]; // apps that use Web Analytics; total, reporting and ready count only these
-  requests: { app: string; requests28: number }[]; // apps with `requests: true` that have rows
+  requests: { app: string; requests28: number; since: string | null }[]; // apps with `requests: true` that have rows; since: first day when under 4 weeks
 };
 
 export const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -109,12 +109,12 @@ export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
     return c.committed_at == null ? { at: null, note: 'no commits yet' } : { at: c.committed_at as number, note: null };
   };
 
-  const requestsQ = db.prepare('SELECT count(*) AS n, sum(requests) AS r FROM requests_daily WHERE app = ? AND day BETWEEN ? AND ?');
+  const requestsQ = db.prepare('SELECT count(*) AS n, sum(requests) AS r, min(day) AS first FROM requests_daily WHERE app = ? AND day BETWEEN ? AND ?');
   const requests = apps
     .filter((a) => a.requests)
     .map((a) => ({ app: a.name, row: requestsQ.get(a.name, from, to)! }))
     .filter(({ row }) => (row.n as number) > 0)
-    .map(({ app, row }) => ({ app, requests28: row.r as number }));
+    .map(({ app, row }) => ({ app, requests28: row.r as number, since: (row.first as string) > from ? (row.first as string) : null }));
 
   const out = apps.filter((a) => !a.requests).map((app): AppUsage => {
     const r = visitsQ.get({ app: app.name, from, to })!;

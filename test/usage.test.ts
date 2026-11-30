@@ -148,7 +148,13 @@ test('request-count apps sit outside the visit counts and report their 28-day re
   const u = getUsage(db, [app('A'), luna], NOW);
   assert.deepEqual(u.apps.map((a) => a.app), ['A']);
   assert.equal(u.total, 1);
-  assert.deepEqual(u.requests, [{ app: 'Luna', requests28: 2264 }]);
+  assert.deepEqual(u.requests, [{ app: 'Luna', requests28: 2264, since: null }]);
+});
+
+test('a request-count app with under 4 weeks of rows says since when', () => {
+  const { db } = setup();
+  storeRequests(db, 'Luna', [{ day: day(2), requests: 2167 }, { day: day(1), requests: 2233 }]);
+  assert.deepEqual(getUsage(db, [{ ...app('Luna'), requests: true as const }], NOW).requests, [{ app: 'Luna', requests28: 4400, since: day(2) }]);
 });
 
 test('a request-count app with no rows yet is left out of requests', () => {

@@ -186,7 +186,7 @@ test('with only a removed app in the digest, the page says nothing to fix consis
 });
 
 test('a request-count app gets an information line, never a call', () => {
-  const luna = [{ app: 'Luna', requests28: 2257 }];
+  const luna = [{ app: 'Luna', requests28: 2257, since: null }];
   const line = /Luna has no analytics, by design: 2,257 requests in 4 weeks\. Requests count every hit, including bots and page files, so read this as a rough level of traffic, not visits\./;
   assert.match(page([row({})], view(null), usage([use('A', { state: 'none' })], { requests: luna })), line);
   assert.match(page([row({})], view(null), usage([use('Kata', { visits28: 412, call: 'grow' })], { requests: luna })), line);
@@ -194,5 +194,10 @@ test('a request-count app gets an information line, never a call', () => {
 });
 
 test('request-count app names are escaped', () => {
-  assert.match(page([row({})], view(null), usage([], { requests: [{ app: '<b>L', requests28: 1 }] })), /&lt;b&gt;L has no analytics, by design: 1 request in 4 weeks/);
+  assert.match(page([row({})], view(null), usage([], { requests: [{ app: '<b>L', requests28: 1, since: null }] })), /&lt;b&gt;L has no analytics, by design: 1 request in 4 weeks/);
+});
+
+test('a request-count app with under 4 weeks of data says since when', () => {
+  const html = page([row({})], view(null), usage([], { requests: [{ app: 'Luna', requests28: 4400, since: '2026-11-28' }] }));
+  assert.match(html, /Luna has no analytics, by design: 4,400 requests since 28 Nov\./);
 });
