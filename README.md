@@ -90,7 +90,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now vexto-pulse-web vexto-pulse-checker.timer vexto-pulse-insights.timer
 ```
 
-The insights timer needs `/etc/vexto-pulse/env` first (see [Insights](#insights-v2)). Without it, each run skips PageSpeed and Sentry, and the rest keeps working.
+The insights timer needs `/etc/vexto-pulse/env` first (see [Insights](#insights-v2)). Without it, each run skips PageSpeed and Sentry, and the rest keeps working. The checker reads the same file for alert emails (see [Alerts](#alerts-v4)); without it, checks run as usual and nothing is emailed.
 
 Check it:
 
@@ -225,6 +225,15 @@ npm run digest                                         # last completed week
 PULSE_DIGEST_DRY=1 npm run digest                      # print the email text; stores and sends nothing
 PULSE_DIGEST_WEEK=2026-11-16 npm run digest            # a past week, by its Monday (never re-sends an emailed one)
 ```
+
+## Alerts (v4)
+
+The checker emails you when an outage opens (2 failed checks in a row, so 5 to 10 minutes after an app breaks) and again when it closes, with how long it lasted. It uses the same Resend settings as the weekly digest (`RESEND_API_KEY`, `DIGEST_TO`, `DIGEST_FROM`), read from `/etc/vexto-pulse/env`.
+
+- One email per kind per run: if several apps go down together, one email lists them all.
+- If an outage ends before its "down" email got through, you only get the "back up" one.
+- A failed send is logged and retried on the next run. It never affects checks, outages or uptime.
+- Outages from before v4, and apps no longer in `apps.json`, are never emailed.
 
 ## Roadmap
 

@@ -4,6 +4,7 @@ import { loadApps } from './config.ts';
 import { openDb } from './db.ts';
 import { checkApp } from './check.ts';
 import { decideIncident } from './incidents.ts';
+import { sendAlerts } from './alerts.ts';
 import { REFERENCE_URLS, needsReferenceCheck, pulseOffline } from './pulse-offline.ts';
 
 const DAY_MS = 86_400_000;
@@ -68,7 +69,15 @@ try {
   db.exec('COMMIT');
 } catch (err) {
   db.exec('ROLLBACK');
-  throw err;
-} finally {
   db.close();
+  throw err;
 }
+
+// After the checks are safely stored: email any outage that opened or closed. A failure here is
+// logged and retried next run, and never fails the run.
+try {
+  for (const line of await sendAlerts(db, apps, process.env, Date.now())) console.log(line);
+} catch (err) {
+  console.error('Alerts failed:', err);
+}
+db.close();
