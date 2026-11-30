@@ -1,13 +1,9 @@
 // Public /experiments page (v5): every change Mo recorded, what he expected, and whether it worked.
 // Failures stay published. Only experiment data appears here, never anything else from /insights.
-import { type ExperimentView, METRICS, VERDICT_LABEL, countLabel, formatValue } from './experiments.ts';
+import { type ExperimentView, METRICS, VERDICT_LABEL, countLabel, formatDay as date, formatValue } from './experiments.ts';
 import { CSS, HEAD_ICONS, esc } from './render.ts';
 
 const PULSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l2-5 4 10 2.5-5H22"/></svg>';
-
-// A UTC day as "1 Dec 2026". Days are UTC dates, so they're shown as dates, not times.
-const date = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 function entry(e: ExperimentView): string {
   const m = METRICS[e.metric];

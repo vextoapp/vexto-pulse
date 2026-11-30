@@ -2,7 +2,7 @@
 // gives every app one next step, and keeps the weekly summary and the reference below.
 import type { Digest } from './digest-model.ts';
 import type { Insights, OutageRow } from './insights-model.ts';
-import { type ExperimentView, type Metric, MAX_CHANGE, MAX_EXPECT, METRICS, VERDICT_LABEL, countLabel, formatValue } from './experiments.ts';
+import { type ExperimentView, type Metric, MAX_CHANGE, MAX_EXPECT, METRICS, VERDICT_LABEL, countLabel, formatDay, formatValue } from './experiments.ts';
 import { type AppStep, type Group, focusGuide, nextSteps, pageFocus } from './next-step.ts';
 import { DIGEST_CSS, digestSection } from './render-digest.ts';
 import { HEAD_ICONS, TOKENS_CSS, esc, longDuration, pct, time } from './render.ts';
@@ -190,7 +190,7 @@ function experimentsSection(list: ExperimentView[], offered: Record<string, Metr
         <p><b>${esc(e.app)}</b> ${esc(e.change)}</p>
         <p class="small">Expected: ${esc(e.expect)}</p>
         <p class="small">${METRICS[e.metric].label}: ${formatValue(e.metric, e.before.value)} (${countLabel(e.metric, e.before.n)}) → ${formatValue(e.metric, e.after.value)} (${countLabel(e.metric, e.after.n)})</p>
-        <p class="verdict ${e.verdict ?? 'measuring'}">${e.verdict ? VERDICT_LABEL[e.verdict] : `Measuring, verdict on ${esc(e.verdict_on)}`}</p>
+        <p class="verdict ${e.verdict ?? 'measuring'}">${e.verdict ? VERDICT_LABEL[e.verdict] : `Measuring, verdict on ${formatDay(e.verdict_on)}`}</p>
         ${e.verdict ? '' : `<form method="post" action="/insights" class="inline"><input type="hidden" name="form" value="experiment-delete"><input type="hidden" name="id" value="${e.id}"><button class="quiet-btn">Delete</button></form>`}
       </li>`,
     )

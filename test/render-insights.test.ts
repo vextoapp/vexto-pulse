@@ -259,7 +259,7 @@ test('measuring rows can be deleted, decided rows cannot', () => {
   assert.match(html, /id="experiment-5"[\s\S]*name="form" value="experiment-delete"/);
   const decided = html.slice(html.indexOf('id="experiment-6"'));
   assert.ok(!decided.slice(0, decided.indexOf('</li>')).includes('experiment-delete'));
-  assert.match(html, /Measuring, verdict on/);
+  assert.match(html, /Measuring, verdict on 19 Dec 2026/);
   assert.match(html, />Worked</);
 });
 

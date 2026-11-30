@@ -232,3 +232,7 @@ export function formatValue(metric: Metric, v: number | null): string {
 
 export const countLabel = (metric: Metric, n: number) =>
   PAGESPEED.has(metric) ? `${n} run${n === 1 ? '' : 's'}` : `${n} day${n === 1 ? '' : 's'}`;
+
+// A UTC day as "1 Dec 2026". Days are UTC dates, so they're shown as dates, not times.
+export const formatDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
