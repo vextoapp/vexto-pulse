@@ -105,5 +105,36 @@ export function openDb(path = process.env.PULSE_DB ?? 'data/pulse.db'): Database
       error  TEXT
     ) STRICT;
   `);
+  migrateV4(db);
   return db;
+}
+
+// One-time v4 migration: outage alert and note columns. Every incident that already exists is marked
+// as alerted, so nothing from before v4 is ever emailed. IMMEDIATE makes a second process (web server
+// and checker start together) wait, then find the columns there and skip.
+function migrateV4(db: DatabaseSync): void {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const cols = db.prepare('PRAGMA table_info(incidents)').all().map((c) => c.name);
+    if (!cols.includes('note')) {
+      db.exec(`
+        ALTER TABLE incidents ADD COLUMN open_alert_at INTEGER;
+        ALTER TABLE incidents ADD COLUMN close_alert_at INTEGER;
+        ALTER TABLE incidents ADD COLUMN note TEXT;
+      `);
+      const now = Date.now();
+      db.prepare('UPDATE incidents SET open_alert_at = ?, close_alert_at = ?').run(now, now);
+      // Oswathi is Uswati's name before the rename; its outage could never close on its own.
+      db.exec(`
+        UPDATE incidents SET ended_at = coalesce((SELECT max(ts) FROM checks WHERE app = 'Oswathi'), started_at)
+        WHERE app = 'Oswathi' AND ended_at IS NULL;
+        UPDATE incidents SET duration_s = round((ended_at - started_at) / 1000.0)
+        WHERE app = 'Oswathi' AND duration_s IS NULL;
+      `);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
