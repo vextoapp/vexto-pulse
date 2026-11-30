@@ -182,7 +182,7 @@ GITHUB_TOKEN=...
 
 A missing key or token skips that source; the rest still runs.
 
-**Linking visits and commits.** Visits match an app by the hostname of its `url`, so add a Cloudflare Web Analytics site for exactly that hostname, with the manual snippet before `</body>`. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
+**Linking visits and commits.** Visits match an app by the hostname of its `url`. Web Analytics sites are per domain: the `vexto.app` site covers every `*.vexto.app` app, and the other domains have one site each. Pulse reads every site in the account and splits visits by hostname, so hosts that aren't in `apps.json` (such as `localhost` test runs) are ignored. An old site can be ignored by its site tag in `src/cloudflare.ts` (`IGNORED_SITES`). An app without analytics, like Luna (no analytics, by design) or an app not yet moved off Lovable, shows as not reporting and never gets a call. Ad blockers hide some visitors, especially tech audiences, so read the numbers as a comparison between apps, not exact counts. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
 
 **Linking Sentry projects.** An app links to the Sentry project whose slug is its name in lower case with apostrophes dropped and spaces and other punctuation turned into hyphens: `PageTurn` → `pageturn`, `Lenny's Product Brain` → `lennys-product-brain`. Apps without a match show "not set up".
 

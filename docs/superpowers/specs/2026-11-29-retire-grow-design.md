@@ -104,6 +104,12 @@ Retire, grow or keep updating
 - **One Cloudflare account:** a Web Analytics site added with the manual snippet doesn't need its domain on Cloudflare. The migration brief tells the chat to use one account for every app, so one `CF_ACCOUNT_ID` covers all 26.
 - **Done comes in two stages:** (1) built, reviewed and deployed, with the schema confirmed and the readers running against real (possibly empty) data; (2) a sign-off check once the first migrated app reports visits, comparing Pulse's numbers with the dashboard. Stage 2 is a follow-up, not a blocker for deploying.
 
+## After the migration (30 Nov)
+- Web Analytics ended up as one site per domain (the free plan allows 10 manual sites). `vexto.app` covers every `*.vexto.app` app. The query already reads the whole account and splits by `requestHost`, so nothing changed there.
+- `stackmark.dev` also has an older site that may double-count. Its site tag is ignored in `src/cloudflare.ts` until Mo deletes it.
+- 15 apps report visits and have a `repo`. Cashew and NoteSprout use `cashewapp` and `notesprout2`, which hold their live code (the migration report said `cashew` and `notesprout`). Luna has no analytics by design, and the 11 apps still on Lovable or Bolt get it when they're revived. Until then they show as not reporting, never as zero visits.
+- Ad blockers make counts run low, especially for Stackmark and DevVibe. Retire already needs both low visits and 90 days without a commit, so low counts alone never retire an app.
+
 ## Known limits (stated, accepted)
 - **Visits are Cloudflare's estimates.** They come from sampled data, which is fine for telling "barely anyone" apart from "people use it".
 - **PageSpeed's weekly run probably loads the beacon.** Lighthouse uses a real Chrome, so it likely adds about 4 visits per app every 4 weeks. That's small next to the 50 line.
