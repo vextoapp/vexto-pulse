@@ -10,7 +10,7 @@ import { getInsights } from './insights-model.ts';
 import { renderInsights, type WeekView } from './render-insights.ts';
 import { getStored, listWeeks } from './digest-model.ts';
 import { STATIC } from './static-files.ts';
-import { handleNotePost } from './notes.ts';
+import { handleInsightsPost } from './insights-post.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -37,9 +37,9 @@ const server = createServer((req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body);
   };
 
-  // The only write: an outage note from /insights. Same exact raw path as the GET, so Access covers it.
+  // The only writes: outage notes and experiments from /insights. Same exact raw path as the GET, so Access covers it.
   if (req.method === 'POST' && req.url === '/insights') {
-    handleNotePost(req, db, apps, ORIGIN)
+    handleInsightsPost(req, db, apps, ORIGIN, Date.now())
       .then(({ status, location }) => {
         if (!location) return send(status, 'text/plain', status === 403 ? 'Forbidden' : 'Could not save the note');
         res.writeHead(status, { 'cache-control': 'no-store', location });

@@ -158,6 +158,7 @@ function outagesSection(outages: OutageRow[]): string {
       (o) => `<li id="outage-${o.id}">
         <p><b>${esc(o.app)}</b> ${time(o.started_at)} · ${o.ended_at == null ? 'ongoing' : esc(longDuration(o.duration_s ?? 0))}</p>
         <form method="post" action="/insights" class="note-form">
+          <input type="hidden" name="form" value="note">
           <input type="hidden" name="id" value="${o.id}">
           <label class="sr" for="note-${o.id}">Note for the status page</label>
           <input id="note-${o.id}" name="note" maxlength="200" value="${esc(o.note ?? '')}" placeholder="e.g. Railway restarted the server…" autocomplete="off">

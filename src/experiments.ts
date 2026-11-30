@@ -131,3 +131,34 @@ export function decideDue(db: DatabaseSync, now: number): number {
   }
   return locked;
 }
+
+export const MAX_CHANGE = 120;
+export const MAX_EXPECT = 200;
+const BACKDATE_DAYS = 7;
+
+// Returns the new id, or the HTTP status to answer with. Text arrives already cleaned.
+export function addExperiment(
+  db: DatabaseSync,
+  apps: App[],
+  now: number,
+  input: { app: string; metric: string; change: string; expect: string; changed_on: string },
+): number | { status: number } {
+  const app = apps.find((a) => a.name === input.app);
+  if (!app) return { status: 404 };
+  if (!(offeredMetrics(db, app) as string[]).includes(input.metric)) return { status: 400 };
+  if (!input.change || input.change.length > MAX_CHANGE || !input.expect || input.expect.length > MAX_EXPECT) return { status: 400 };
+  const day = input.changed_on;
+  // A real calendar day, at most 7 days back. Up to one day ahead of UTC, because Sydney is ahead.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`)) || addDays(day, 0) !== day) return { status: 400 };
+  const today = utcDay(now);
+  if (day < addDays(today, -BACKDATE_DAYS) || day > addDays(today, 1)) return { status: 400 };
+  const r = db
+    .prepare('INSERT INTO experiments (app, change, expect, metric, changed_on, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(app.name, input.change, input.expect, input.metric, day, now);
+  return Number(r.lastInsertRowid);
+}
+
+// Only while measuring: a decided experiment is part of the public record.
+export function deleteExperiment(db: DatabaseSync, id: number): boolean {
+  return Number(db.prepare('DELETE FROM experiments WHERE id = ? AND verdict IS NULL').run(id).changes) === 1;
+}
