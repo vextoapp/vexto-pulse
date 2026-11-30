@@ -18,3 +18,11 @@ sudo systemctl restart vexto-pulse-web
 sudo systemctl start vexto-pulse-checker.timer
 trap - EXIT
 systemctl --no-pager --lines=0 status vexto-pulse-web vexto-pulse-checker.timer
+
+# This script doesn't install unit files. Say so loudly when one in the repo has changed, so a new
+# setting (like the checker reading the env file for alert emails) is never silently missing.
+for f in deploy/*.service deploy/*.timer; do
+  [ -e "$f" ] || continue
+  cmp -s "$f" "/etc/systemd/system/$(basename "$f")" ||
+    echo "WARNING: $f differs from the installed unit. Copy it: sudo cp $f /etc/systemd/system/ && sudo systemctl daemon-reload"
+done
