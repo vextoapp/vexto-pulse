@@ -8,7 +8,7 @@ Every 5 minutes it checks each app's HTTP status, response time and TLS certific
 - **30-day bars:** each UTC day is green (no outage), amber (under 30 minutes of outage), red (30 minutes or more) or grey (not tracked yet). Single blips never count.
 - **Pulse offline:** when 3 or more apps fail in the same run, Pulse also checks a neutral site (Cloudflare). If that fails too, the problem is Pulse's own internet, so the run isn't stored against any app and the page notes it.
 - **JSON** (`/api/status`): the same data, for future versions.
-- **Incidents:** 2 or more failed checks in a row open an incident. It closes at the next successful check, with its start, end and duration recorded. A single failed check shows as "Failed last check" but isn't an incident.
+- **Incidents:** 2 or more failed checks in a row open an incident. It closes at the next successful check, with its start, end and duration recorded. If Pulse wasn't checking for more than 10 minutes before that success (the Pi was off), it closes at the last failure Pulse saw instead, so the page never claims more downtime than Pulse observed. A single failed check shows as "Failed last check" but isn't an incident.
 - **Retention:** raw checks are kept for 90 days. Daily rollups (checks, successful checks, average ms per app per UTC day) are kept forever.
 
 ## How it works

@@ -61,3 +61,24 @@ test('after a gap, the next failure opens the incident from the first failure af
   const back = 2 * 24 * 60 * MIN;
   assert.deepEqual(decideIncident([down(back), down(back + 5 * MIN)], null), { type: 'open', started_at: back });
 });
+
+test('an open incident closes at the last failure Pulse saw when a gap comes before the recovery', () => {
+  // Kata went down at 0, the Pi was off from 20 minutes until 2 days later, then Kata was fine.
+  const open = { id: 3, started_at: 0 };
+  const back = 2 * 24 * 60 * MIN;
+  assert.deepEqual(decideIncident([down(20 * MIN), up(back)], open), {
+    type: 'close',
+    id: 3,
+    ended_at: 20 * MIN,
+    duration_s: 20 * 60,
+  });
+  // Exactly the limit is still consecutive, so the recovery check ends it.
+  assert.deepEqual(decideIncident([down(20 * MIN), up(30 * MIN)], open), {
+    type: 'close',
+    id: 3,
+    ended_at: 30 * MIN,
+    duration_s: 30 * 60,
+  });
+  // A failure after the gap keeps it open.
+  assert.deepEqual(decideIncident([down(20 * MIN), down(back)], open), { type: 'none' });
+});
