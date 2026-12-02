@@ -1,4 +1,5 @@
 // The weekly digest's numbers and rules. Pure functions over the database, so every rule is testable.
+import type { Usage } from './lighthouse.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
 import type { Scores } from './pagespeed.ts';
@@ -249,11 +250,13 @@ export type Digest = {
   changes: string[];
   attention: Issue[];
   trend: TrendPoint[];
+  // Usage from Lighthouse, when it answered. Missing in digests from before Lighthouse.
+  usage?: Usage[];
 };
 
 export type Stored = { digest: Digest; emailed_at: number | null; email_error: string | null };
 
-export function buildDigest(db: DatabaseSync, apps: App[], w: Week): Digest {
+export function buildDigest(db: DatabaseSync, apps: App[], w: Week, usage: Usage[] | null = null): Digest {
   const prevWeek = previousWeek(w);
   const cur = appWeeks(db, apps, w);
   const prev = appWeeks(db, apps, prevWeek);
@@ -278,6 +281,7 @@ export function buildDigest(db: DatabaseSync, apps: App[], w: Week): Digest {
     changes: changes(cur, prev),
     attention: issues,
     trend: points,
+    ...(usage?.length ? { usage } : {}),
   };
 }
 

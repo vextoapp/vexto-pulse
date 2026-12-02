@@ -199,6 +199,7 @@ Every Monday at 07:00 (the Pi's time zone, Australia/Sydney), `src/digest.ts` su
 - **One focus,** plus up to 2 more items worth a look.
 - **What changed:** outages, big speed changes, PageSpeed moves, error swings, newly linked Sentry projects.
 - **Needs attention** and **an 8-week uptime trend.**
+- **Usage (Lighthouse):** each app's visits, North Star and agent calls with the change on the week before, read from [Lighthouse](https://github.com/vextoapp/lighthouse-analytics) on the same Pi (`LIGHTHOUSE_URL`, default `http://127.0.0.1:3100`). Left out if Lighthouse doesn't answer within 5 seconds.
 
 **How the focus is picked,** most severe first:
 1. an outage of 30 minutes or more

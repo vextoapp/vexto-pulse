@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
 import { buildDigest, getStored, markSent, storeDigest } from './digest-model.ts';
 import { postJson } from './http.ts';
+import { getUsage } from './lighthouse.ts';
 import { digestEmail } from './render-digest.ts';
 import { keyOf, lastCompletedWeek, weekOf } from './week.ts';
 
@@ -25,8 +26,9 @@ export async function runDigest(db: DatabaseSync, apps: App[], now: number, env:
   if (existing?.emailed_at) return `${tag}: already sent`;
   // A failed send is retried with the stored copy; only a pinned (manual) run recomputes an unsent week.
   // A dry run only previews: it never stores, so a mid-run preview can't become the copy Monday sends.
-  if (env.PULSE_DIGEST_DRY === '1') return digestEmail(existing && !pinned ? existing.digest : buildDigest(db, apps, week), INSIGHTS_URL).text;
-  if (!existing || pinned) storeDigest(db, buildDigest(db, apps, week), now);
+  const build = async () => buildDigest(db, apps, week, await getUsage(week.key, env));
+  if (env.PULSE_DIGEST_DRY === '1') return digestEmail(existing && !pinned ? existing.digest : await build(), INSIGHTS_URL).text;
+  if (!existing || pinned) storeDigest(db, await build(), now);
   const email = digestEmail(getStored(db, week.key)!.digest, INSIGHTS_URL);
 
   if (!env.RESEND_API_KEY || !env.DIGEST_TO) return `${tag}: stored, not emailed (no RESEND_API_KEY/DIGEST_TO)`;

@@ -2,6 +2,7 @@
 // Both are rendered from the same stored Digest, so they always say the same thing.
 import type { Digest, TrendPoint } from './digest-model.ts';
 import { esc } from './render.ts';
+import { usageLines } from './lighthouse.ts';
 
 type Section = { title: string; items: string[] };
 
@@ -14,6 +15,7 @@ function sections(d: Digest): Section[] {
   out.push({ title: 'Focus this week', items: focus });
   out.push({ title: 'What changed', items: d.changes.length ? d.changes : ['Nothing big changed since last week.'] });
   if (d.attention.length) out.push({ title: `Needs attention (${d.attention.length})`, items: d.attention.map((i) => i.text) });
+  if (d.usage?.length) out.push({ title: 'Usage (Lighthouse)', items: usageLines(d.usage) });
   return out;
 }
 

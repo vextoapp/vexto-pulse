@@ -78,3 +78,9 @@ test('page section: the week card with a verdict pill, no focus or attention lis
   assert.match(html, /Last week&#39;s focus/);
   assert.doesNotMatch(html, /Focus this week|Needs attention/);
 });
+
+test('usage from Lighthouse shows as its own section', () => {
+  const usage = [{ app: 'stackmark', name: 'Stackmark', visits: 312, northStar: 120, visitorActivation: 0.08, memberActivation: null, activeMembers: null, agentCalls: null, change: { visits: 0.08, northStar: null, agentCalls: null } }];
+  assert.match(digestEmail(digest({ usage }), URL_).text, /Usage \(Lighthouse\)\nStackmark: 312 visits \(\+8%\), North Star 120\./);
+  assert.doesNotMatch(digestEmail(digest(), URL_).text, /Usage/);
+});
