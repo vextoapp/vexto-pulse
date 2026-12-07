@@ -50,13 +50,14 @@ try {
   // Lighthouse: visits per app for the 28 full UTC days ending yesterday. It runs on the same Pi, so no secrets.
   {
     const from = utcDay(ts - WINDOW_DAYS * 86_400_000), to = utcDay(ts - 86_400_000);
+    const visitApps = apps.filter((a) => !a.requests);
     try {
       const visits = await getDailyVisits(from, to, process.env);
       db.exec('BEGIN');
-      const matched = storeVisits(db, apps.filter((a) => !a.requests), visits, from, to);
+      const matched = storeVisits(db, visitApps, visits, from, to);
       recordRun(db, 'lighthouse', ts, null);
       db.exec('COMMIT');
-      console.log(`Lighthouse: ${matched} of ${apps.filter((a) => !a.requests).length} apps reporting visits`);
+      console.log(`Lighthouse: ${matched} of ${visitApps.length} apps reporting visits`);
     } catch (err) {
       if (db.isTransaction) db.exec('ROLLBACK');
       console.log(`Lighthouse: failed: ${message(err)}`);
