@@ -12,7 +12,7 @@ function setup(fresh = true) {
   const db = openDb(':memory:');
   const ins = db.prepare('INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?)');
   const seed = (name: string, offsets: number[], visits = 1) => offsets.forEach((o) => ins.run(name, day(o), visits));
-  if (fresh) recordRun(db, 'cloudflare', NOW, null);
+  if (fresh) recordRun(db, 'lighthouse', NOW, null);
   return { db, seed };
 }
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -71,20 +71,25 @@ test('stale or missing Cloudflare run pauses every call', () => {
 
   const old = setup(false);
   old.seed('A', range(1, 28), 10);
-  recordRun(old.db, 'cloudflare', NOW - 4 * DAY, null);
-  recordRun(old.db, 'cloudflare', NOW, 'HTTP 403');
+  recordRun(old.db, 'lighthouse', NOW - 4 * DAY, null);
+  recordRun(old.db, 'lighthouse', NOW, 'HTTP 403');
   const v = getUsage(old.db, [app('A')], NOW);
   assert.deepEqual(v.paused, { ok_at: NOW - 4 * DAY, error: 'HTTP 403' });
   assert.equal(v.apps[0].call, null);
 });
 
-test('storeVisits matches hosts case-insensitively and counts matched apps', () => {
+test('storeVisits replaces the window with what Lighthouse sent and counts matched apps', () => {
   const { db } = setup();
-  const n = storeVisits(db, [app('Kata', 'https://Kata.Vexto.App'), app('B')], new Map([['kata.vexto.app', [{ day: day(1), visits: 4 }]]]));
+  const ins = db.prepare('INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?)');
+  ins.run('Kata', day(2), 40); // an old Cloudflare estimate inside the window: replaced
+  ins.run('B', day(3), 10); // inside the window, nothing from Lighthouse: removed
+  ins.run('Kata', day(40), 30); // before the window: kept
+  const n = storeVisits(db, [app('Kata'), app('B')], new Map([['Kata', [{ day: day(1), visits: 4 }]], ['Other', [{ day: day(1), visits: 9 }]]]), day(28), day(1));
   assert.equal(n, 1);
-  assert.equal(db.prepare('SELECT visits FROM visits_daily WHERE app = ?').get('Kata')?.visits, 4);
-  storeVisits(db, [app('Kata', 'https://kata.vexto.app')], new Map([['kata.vexto.app', [{ day: day(1), visits: 6 }]]]));
-  assert.equal(db.prepare('SELECT visits FROM visits_daily WHERE app = ?').get('Kata')?.visits, 6);
+  assert.deepEqual(db.prepare('SELECT app, day, visits FROM visits_daily ORDER BY day').all().map((r) => ({ ...r })), [
+    { app: 'Kata', day: day(40), visits: 30 },
+    { app: 'Kata', day: day(1), visits: 4 },
+  ]);
 });
 
 test('storeCommit keeps the previous date on error', () => {

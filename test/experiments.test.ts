@@ -47,7 +47,7 @@ test('errors and visits are weekly rates', () => {
   assert.deepEqual(plain(windowValue(db, 'Kata', 'errors', '2026-11-01', '2026-11-30')), { value: 14, n: 14 });
 
   const vis = db.prepare('INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?)');
-  db.prepare("INSERT INTO job_runs (source, ok_at, error) VALUES ('cloudflare', ?, NULL)").run(Date.parse('2026-11-30T17:30:00Z'));
+  db.prepare("INSERT INTO job_runs (source, ok_at, error) VALUES ('lighthouse', ?, NULL)").run(Date.parse('2026-11-30T17:30:00Z'));
   vis.run('Kata', '2026-11-04', 7); // first row ever: counted days are 4–10 Nov
   vis.run('Kata', '2026-11-06', 7);
   assert.deepEqual(plain(windowValue(db, 'Kata', 'visits', '2026-11-01', '2026-11-10')), { value: 14, n: 7 });
@@ -147,9 +147,9 @@ test('a locked verdict never changes', () => {
 
 test('visits waits while Cloudflare failed today', () => {
   const db = withExperiment('visits');
-  recordRun(db, 'cloudflare', at(29), 'HTTP 500');
+  recordRun(db, 'lighthouse', at(29), 'HTTP 500');
   assert.equal(decideDue(db, at(29)), 0);
-  recordRun(db, 'cloudflare', at(29), null);
+  recordRun(db, 'lighthouse', at(29), null);
   assert.equal(decideDue(db, at(29)), 1);
   assert.equal(row(db).verdict, 'worked');
 });
@@ -185,7 +185,7 @@ test('visits only count days Cloudflare has read', () => {
   const db = openDb(':memory:');
   db.prepare("INSERT INTO visits_daily (app, day, visits) VALUES ('Kata', '2026-11-01', 7)").run();
   assert.equal(windowValue(db, 'Kata', 'visits', '2026-11-01', '2026-11-10').n, 0); // never read
-  db.prepare("INSERT INTO job_runs (source, ok_at, error) VALUES ('cloudflare', ?, 'HTTP 500')").run(Date.parse('2026-11-06T17:30:00Z'));
+  db.prepare("INSERT INTO job_runs (source, ok_at, error) VALUES ('lighthouse', ?, 'HTTP 500')").run(Date.parse('2026-11-06T17:30:00Z'));
   // Last good read on 6 Nov covers up to 5 Nov; a later failure keeps that.
   const v = windowValue(db, 'Kata', 'visits', '2026-11-01', '2026-11-10');
   assert.equal(v.n, 5);

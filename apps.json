@@ -9,7 +9,7 @@
   { "name": "Mulch", "url": "https://mulch.vexto.app", "category": "Productivity and creativity", "description": "Connect and refine your ideas in one workspace" },
   { "name": "Kata", "url": "https://kata.vexto.app", "category": "Productivity and creativity", "description": "Your day on one screen: prayer, deep work, training and rest", "repo": "Kata" },
   { "name": "Basil", "url": "https://basil.vexto.app", "category": "Everyday life", "description": "Find, save and organise recipes" },
-  { "name": "Luna", "url": "https://luna.vexto.app", "category": "Everyday life", "description": "Private period and cycle tracking", "repo": "luna", "requests": true },
+  { "name": "Luna", "url": "https://luna.vexto.app", "category": "Everyday life", "description": "Private period and cycle tracking", "repo": "luna" },
   { "name": "Forked", "url": "https://forked.vexto.app", "category": "Everyday life", "description": "Can't decide? Spin for meals, plans and more" },
   { "name": "PageTurn", "url": "https://pageturn.vexto.app", "category": "Everyday life", "description": "Track your reading and your bookshelf", "repo": "PageTurn" },
   { "name": "BusyBee", "url": "https://busybee.vexto.app", "category": "Family", "description": "Tasks, habits and rewards for kids" },

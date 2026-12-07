@@ -227,14 +227,14 @@ function usageSection(u: Usage, now: number): string {
     // Calls are held: a few failed reads would otherwise shrink the sums into false Retire calls.
     body = `<div class="card soon">
       <h3>Visit numbers are out of date</h3>
-      <p>${u.paused.ok_at ? `Pulse last read Cloudflare ${time(u.paused.ok_at)}.` : 'Pulse hasn’t read Cloudflare successfully yet.'} Calls are paused so a gap doesn’t look like nobody visiting.</p>
-      ${u.paused.error ? `<p class="small">Latest error: ${esc(u.paused.error)}. Check CF_API_TOKEN and CF_ACCOUNT_ID in /etc/vexto-pulse/env.</p>` : ''}
+      <p>${u.paused.ok_at ? `Pulse last read Lighthouse ${time(u.paused.ok_at)}.` : 'Pulse hasn’t read Lighthouse successfully yet.'} Calls are paused so a gap doesn’t look like nobody visiting.</p>
+      ${u.paused.error ? `<p class="small">Latest error: ${esc(u.paused.error)}. Check that Lighthouse is running on the Pi (systemctl status lighthouse-web).</p>` : ''}
     </div>`;
   } else if (u.ready === 0 || u.paused) {
     const share = u.total ? Math.round((u.reporting / u.total) * 100) : 0;
     body = `<div class="card soon">
       <h3>Not enough data to call this yet</h3>
-      <p>Pulse reads visits from Cloudflare Web Analytics and your last commit from GitHub. An app gets a call once it has 4 weeks of visits.</p>
+      <p>Pulse reads visits from Lighthouse and your last commit from GitHub. An app gets a call once it has 4 weeks of visits.</p>
       <div class="meter" role="img" aria-label="${u.reporting} of ${u.total} apps reporting visits"><span class="fill" style="width:${share}%"></span></div>
       <p class="small">${u.reporting} of ${u.total} apps reporting visits. Calls start once an app has 4 weeks of visits.</p>
       ${requests}
@@ -300,10 +300,10 @@ const REFERENCE = `<details>
       <li><strong>Keep updating:</strong> 50 to 199 visits, and no commit for 90 days.</li>
       <li><strong>Retire:</strong> fewer than 50 visits, and no commit for 90 days.</li>
       <li>An app needs 4 full weeks of visits before it gets a call. One with no visits for 2 weeks is flagged to check its snippet instead.</li>
-      <li>If Pulse hasn’t read Cloudflare for 3 days, every call is paused, so a gap never looks like nobody visiting.</li>
+      <li>If Pulse hasn’t read Lighthouse for 3 days, every call is paused, so a gap never looks like nobody visiting.</li>
       <li>If GitHub can’t be read for an app, or the app has no repo, its commit date counts as unknown and only Grow can fire.</li>
-      <li>Visits are Cloudflare’s estimates and include your own. Pulse never acts on a call.</li>
-      <li>An app with no analytics by design, like Luna, shows Cloudflare’s request count instead, as information only. It never gets a call.</li>
+      <li>Visits are Lighthouse’s count of visitors per day, added up, and include your own. Pulse never acts on a call.</li>
+      <li>An app with no analytics by design shows Cloudflare’s request count instead, as information only. It never gets a call.</li>
     </ul>
   </div>
 </details>`;

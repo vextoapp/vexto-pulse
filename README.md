@@ -143,12 +143,12 @@ A private page at `/insights` is your owner view. It talks to you and says what 
   - **Healthy:** nothing to do.
 
   Open an app to see its uptime, the four PageSpeed scores and errors, plus short notes. The notes cover uptime between 99% and 99.5%, speed under 80, best practices or SEO under 100, and missing or failed PageSpeed. They never change the focus.
-- **Retire, grow or keep updating:** a call for each app from its Cloudflare Web Analytics visits over the last 4 full weeks and its last GitHub commit:
+- **Retire, grow or keep updating:** a call for each app from its [Lighthouse](https://github.com/vextoapp/lighthouse-analytics) visits over the last 4 full weeks and its last GitHub commit:
   - **Grow:** 200 or more visits.
   - **Keep updating:** 50 to 199 visits, and no commit for 90 days.
   - **Retire:** fewer than 50 visits, and no commit for 90 days.
 
-  An app needs 4 full weeks of visits before it gets a call. One that reported before but has had no visits for 2 weeks is flagged to check its snippet. If Cloudflare hasn't been read for 3 days, every call is paused. These calls never touch the weekly email or the focus. The thresholds are constants at the top of `src/usage.ts`.
+  An app needs 4 full weeks of visits before it gets a call. One that reported before but has had no visits for 2 weeks is flagged to check its snippet. If Lighthouse hasn't been read for 3 days, every call is paused. These calls never touch the weekly email or the focus. The thresholds are constants at the top of `src/usage.ts`.
 - **Outages:** every outage from the last 30 days, each with a box for one sentence about what happened (up to 200 characters). Saving it shows the note under that outage on the public status page and in `/api/status`. The alert emails link straight to it.
 - **Reference:** what each number means, and the focus rules.
 
@@ -156,7 +156,7 @@ The older "reasons" list still feeds the Fix group before a digest exists. An ap
 
 Both pages serve the pulse icon as `/favicon.svg` and `/apple-touch-icon.png`, plus a web manifest (`/manifest.webmanifest`), so they can be added to a phone's home screen.
 
-`src/insights.ts` runs daily at 04:30 (`vexto-pulse-insights.timer`). Each run pulls Sentry, the last 28 days of Cloudflare visits and the last commit of every app with a `repo`; PageSpeed runs for every app when the last successful run is 6 or more days old, and in between retries only the apps whose last run failed. Run it by hand with `npm run insights` (set `PULSE_FORCE_PAGESPEED=1` to rerun PageSpeed early).
+`src/insights.ts` runs daily at 04:30 (`vexto-pulse-insights.timer`). Each run pulls Sentry, the last 28 days of Lighthouse visits and the last commit of every app with a `repo`; PageSpeed runs for every app when the last successful run is 6 or more days old, and in between retries only the apps whose last run failed. Run it by hand with `npm run insights` (set `PULSE_FORCE_PAGESPEED=1` to rerun PageSpeed early).
 
 **Secrets.** The job reads them from `/etc/vexto-pulse/env`, owned by root with mode 600:
 
@@ -178,12 +178,12 @@ GITHUB_TOKEN=...
 
 - **PageSpeed key:** Google Cloud console → enable the PageSpeed Insights API → Credentials → create an API key and restrict it to that API.
 - **Sentry token:** Sentry → User settings → Personal tokens, with scopes `org:read` and `project:read` only.
-- **Cloudflare token:** My Profile → API Tokens → Create Token → Custom, with the permissions Account → Account Analytics → Read (your account only) and Zone → Analytics → Read (the zone of any `requests` app, here `vexto.app`). `CF_ACCOUNT_ID` is on the account's overview page. Every app's Web Analytics site must be in this one account.
+- **Cloudflare token:** My Profile → API Tokens → Create Token → Custom, with the permission Zone → Analytics → Read (the zone of any `requests` app). Only needed while an app sets `"requests": true`. `CF_ACCOUNT_ID` is no longer used.
 - **GitHub token:** Settings → Developer settings → Fine-grained tokens, resource owner `vextoapp`, all repositories, with the permissions Contents: Read and Metadata: Read.
 
 A missing key or token skips that source; the rest still runs.
 
-**Linking visits and commits.** Visits match an app by the hostname of its `url`. Web Analytics sites are per domain: the `vexto.app` site covers every `*.vexto.app` app, and the other domains have one site each. Pulse reads every site in the account and splits visits by hostname, so hosts that aren't in `apps.json` (such as `localhost` test runs) are ignored. An old site can be ignored by its site tag in `src/cloudflare.ts` (`IGNORED_SITES`). An app not yet moved off Lovable shows as not reporting and never gets a call. An app with no analytics by design (Luna) sets `"requests": true` in `apps.json`: it's left out of the visit counts, and the card shows its Cloudflare request count for the same 4 weeks as information only, never a call. Ad blockers hide some visitors, especially tech audiences, so read the numbers as a comparison between apps, not exact counts. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
+**Linking visits and commits.** Visits come from Lighthouse on the same Pi (`GET http://127.0.0.1:3100/api/daily`, or `LIGHTHOUSE_URL`), matched by app name: each app in Lighthouse's `apps.json` names its Pulse app in its `pulse` field. Each night replaces the last 28 days with Lighthouse's numbers; a day Lighthouse doesn't list had no visits. An app Lighthouse doesn't track shows as not reporting and never gets a call. An app with no analytics by design sets `"requests": true` in `apps.json`: it's left out of the visit counts, and the card shows its Cloudflare request count for the same 4 weeks as information only, never a call. Ad blockers hide some visitors, especially tech audiences, so read the numbers as a comparison between apps, not exact counts. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
 
 **Linking Sentry projects.** An app links to the Sentry project whose slug is its name in lower case with apostrophes dropped and spaces and other punctuation turned into hyphens: `PageTurn` → `pageturn`, `Lenny's Product Brain` → `lennys-product-brain`. Apps without a match show "not set up".
 
@@ -241,7 +241,7 @@ The checker emails you when an outage opens (2 failed checks in a row, so 5 to 1
 
 `/insights` has an Experiments section. Record a change to an app, what you expect, the number to watch and the day of the change (today, or up to 7 days back). It shows straight away on the public page `/experiments`, marked "measuring".
 
-- **Numbers:** response time, uptime, the four PageSpeed scores, errors (apps with Sentry) and visits (apps with Web Analytics).
+- **Numbers:** response time, uptime, the four PageSpeed scores, errors (apps with Sentry) and visits (apps in Lighthouse).
 - **Windows:** up to 28 days before the change and 28 days after. The change day itself counts for neither.
 - **A real change** needs to beat normal noise. The thresholds are constants at the top of `src/experiments.ts`:
   - response time 20%;
@@ -249,7 +249,7 @@ The checker emails you when an outage opens (2 failed checks in a row, so 5 to 1
   - PageSpeed 10 points;
   - errors 30% and at least 5 over 4 weeks;
   - visits 20% and at least 10 over 4 weeks.
-- **Verdict:** the nightly insights job decides on day 29: Worked, No clear change, Got worse, or Not enough data (each side needs 14 days, or 2 PageSpeed runs). It waits up to 7 more days if Cloudflare failed that night or the after side is short.
+- **Verdict:** the nightly insights job decides on day 29: Worked, No clear change, Got worse, or Not enough data (each side needs 14 days, or 2 PageSpeed runs). It waits up to 7 more days if Lighthouse couldn't be read that night or the after side is short.
 - **Locked:** once decided, the verdict and its numbers never change, and the experiment can't be deleted. Failures stay published.
 
 ## Roadmap
@@ -257,7 +257,7 @@ The checker emails you when an outage opens (2 failed checks in a row, so 5 to 1
 - **v1, is it alive** (built): checks every app every 5 minutes, public status page.
 - **v2, is it good** (built): weekly PageSpeed scores and daily Sentry error counts on a private insights page.
 - **v3, what should I do** (built): a Monday email with one suggested focus, also kept week by week on `/insights`.
-- **Usage** (built, collecting data): a retire, grow or keep updating call per app from Cloudflare visits and the last GitHub commit, plus request counts for Luna. The first calls appear once apps have 4 full weeks of visits, around 28 December 2026.
+- **Usage** (built, collecting data): a retire, grow or keep updating call per app from Lighthouse visits and the last GitHub commit. The first calls appear once apps have 4 full weeks of Lighthouse visits, around 1 January 2027.
 - **v4, tell me when it breaks** (built): an email through Resend when an outage starts and another when it ends, with how long it lasted. Plus a one-line note you can add to an outage on `/insights`, shown on the public status page (see [Alerts](#alerts-v4)).
 - **v5, did it work** (built): an experiment log. Record a change to an app, what you expect, and the number to watch. Pulse compares the 4 weeks before with the 4 weeks after and locks a verdict, shown publicly at `/experiments` (see [Experiments](#experiments-v5)).
 - **Later:** a public changelog from GitHub commits, and roadmap scoring from real visit numbers.

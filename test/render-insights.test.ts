@@ -132,11 +132,12 @@ test('paused usage says the numbers are out of date and shows no calls', () => {
   const u = usage([use('Kata', { visits28: 412 })], { paused: { ok_at: NOW - 5 * DAY, error: 'HTTP 403' } });
   const html = page([row({})], view(null), u);
   assert.match(html, /Visit numbers are out of date/);
-  assert.match(html, /HTTP 403\. Check CF_API_TOKEN and CF_ACCOUNT_ID in \/etc\/vexto-pulse\/env\./);
+  assert.match(html, /Pulse last read Lighthouse/);
+  assert.match(html, /HTTP 403\. Check that Lighthouse is running on the Pi \(systemctl status lighthouse-web\)\./);
   assert.doesNotMatch(html, /class="call"/);
 });
 
-test('before Cloudflare has ever been read, the card is the placeholder, not out of date', () => {
+test('before Lighthouse has ever been read, the card is the placeholder, not out of date', () => {
   const html = page([row({})], view(null), usage([use('A', { state: 'none' })], { paused: { ok_at: null, error: null } }));
   assert.match(html, /0 of 26 apps reporting visits/);
   assert.doesNotMatch(html, /out of date/);
