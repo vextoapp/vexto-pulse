@@ -73,8 +73,8 @@ export function windowValue(db: DatabaseSync, app: string, metric: Metric, from:
     return side(n ? ((r.s as number) / n) * 7 : null, n);
   }
   // Visits: a day with no row is 0 visits, but only from the app's first row ever, and only up to
-  // the last day Cloudflare was read successfully. A day it never read isn't 0 visits; it's unknown.
-  const okAt = db.prepare("SELECT ok_at FROM job_runs WHERE source = 'cloudflare'").get()?.ok_at as number | null | undefined;
+  // the last day Lighthouse was read successfully. A day it never read isn't 0 visits; it's unknown.
+  const okAt = db.prepare("SELECT ok_at FROM job_runs WHERE source = 'lighthouse'").get()?.ok_at as number | null | undefined;
   if (okAt == null) return side(null, 0);
   const lastRead = addDays(utcDay(okAt), -1);
   if (lastRead < to) to = lastRead;
@@ -114,8 +114,8 @@ const MAX_WAIT = 7; // extra days a decision may wait for missing data
 // Run nightly by the insights job. Locks every due verdict once and returns how many it locked.
 export function decideDue(db: DatabaseSync, now: number): number {
   const today = utcDay(now);
-  const cf = db.prepare("SELECT ok_at, error FROM job_runs WHERE source = 'cloudflare'").get();
-  const visitsFresh = !!cf && cf.error == null && cf.ok_at != null && utcDay(cf.ok_at as number) === today;
+  const lh = db.prepare("SELECT ok_at, error FROM job_runs WHERE source = 'lighthouse'").get();
+  const visitsFresh = !!lh && lh.error == null && lh.ok_at != null && utcDay(lh.ok_at as number) === today;
   const due = db.prepare('SELECT id, app, metric, changed_on FROM experiments WHERE verdict IS NULL').all();
   const lock = db.prepare(`
     UPDATE experiments SET verdict = ?, before_value = ?, after_value = ?, before_n = ?, after_n = ?, decided_at = ?

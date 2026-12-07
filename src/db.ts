@@ -92,7 +92,7 @@ export function openDb(path = process.env.PULSE_DB ?? 'data/pulse.db'): Database
       decided_at   INTEGER
     ) STRICT;
 
-    -- Cloudflare Web Analytics visits per app per UTC day. Days with no visits have no row.
+    -- Lighthouse visits per app per UTC day. Days with no visits have no row.
     CREATE TABLE IF NOT EXISTS visits_daily (
       app    TEXT NOT NULL,
       day    TEXT NOT NULL,
@@ -100,7 +100,7 @@ export function openDb(path = process.env.PULSE_DB ?? 'data/pulse.db'): Database
       PRIMARY KEY (app, day)
     ) STRICT;
 
-    -- Cloudflare edge request counts per UTC day, for apps without Web Analytics by design.
+    -- Cloudflare edge request counts per UTC day, for apps with no analytics by design.
     CREATE TABLE IF NOT EXISTS requests_daily (
       app      TEXT NOT NULL,
       day      TEXT NOT NULL,

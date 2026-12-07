@@ -1,8 +1,9 @@
-// Retire, grow or keep updating: one monthly-style call per app, from Cloudflare visits and the
+// Retire, grow or keep updating: one monthly-style call per app, from Lighthouse visits and the
 // last GitHub commit. Pulse only suggests; it never acts. Thresholds live here so they're easy to revisit.
 import type { DatabaseSync } from 'node:sqlite';
 import type { App } from './config.ts';
-import { type DayRequests, type DayVisits, normalHost } from './cloudflare.ts';
+import type { DayRequests } from './cloudflare.ts';
+import type { DayVisits } from './lighthouse.ts';
 import type { CommitResult } from './github.ts';
 
 const DAY_MS = 86_400_000;
@@ -11,7 +12,7 @@ export const RETIRE_BELOW = 50; // visits in the window
 export const GROW_AT = 200; // visits in the window
 export const STALE_COMMIT_DAYS = 90; // "untouched" means no commit for longer than this
 export const STOPPED_DAYS = 14; // reported before, nothing this recently: check the snippet
-export const STALE_RUN_DAYS = 3; // Cloudflare unread this long: hold every call
+export const STALE_RUN_DAYS = 3; // Lighthouse unread this long: hold every call
 
 export type Call = 'grow' | 'keep' | 'retire';
 export type AppUsage = {
@@ -27,7 +28,7 @@ export type Usage = {
   reporting: number;
   ready: number;
   paused: { ok_at: number | null; error: string | null } | null; // set: the numbers are too old for calls
-  apps: AppUsage[]; // apps that use Web Analytics; total, reporting and ready count only these
+  apps: AppUsage[]; // apps with visits from Lighthouse; total, reporting and ready count only these
   requests: { app: string; requests28: number; since: string | null }[]; // apps with `requests: true` that have rows; since: first day when under 4 weeks
 };
 
@@ -39,17 +40,18 @@ export function usageCall(visits28: number, committedAt: number | null, now: num
   return visits28 >= RETIRE_BELOW ? 'keep' : 'retire';
 }
 
-// Upserts each app's days and returns how many apps matched a reported host.
-export function storeVisits(db: DatabaseSync, apps: App[], visits: Map<string, DayVisits[]>): number {
-  const upsert = db.prepare(
-    'INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?) ON CONFLICT (app, day) DO UPDATE SET visits = excluded.visits',
-  );
+// Replaces each app's days from `from` to `to` with what Lighthouse sent (a day it didn't send had no visits),
+// and returns how many apps it sent visits for. Days before the window are kept.
+export function storeVisits(db: DatabaseSync, apps: App[], visits: Map<string, DayVisits[]>, from: string, to: string): number {
+  const clear = db.prepare('DELETE FROM visits_daily WHERE app = ? AND day BETWEEN ? AND ?');
+  const insert = db.prepare('INSERT INTO visits_daily (app, day, visits) VALUES (?, ?, ?)');
   let matched = 0;
   for (const app of apps) {
-    const days = visits.get(normalHost(new URL(app.url).host));
+    clear.run(app.name, from, to);
+    const days = visits.get(app.name);
     if (!days) continue;
     matched++;
-    for (const d of days) upsert.run(app.name, d.day, d.visits);
+    for (const d of days) if (d.day >= from && d.day <= to) insert.run(app.name, d.day, d.visits);
   }
   return matched;
 }
@@ -81,7 +83,7 @@ export function recordRun(db: DatabaseSync, source: string, ts: number, error: s
 }
 
 export function getUsage(db: DatabaseSync, apps: App[], now: number): Usage {
-  const run = db.prepare("SELECT ok_at, error FROM job_runs WHERE source = 'cloudflare'").get();
+  const run = db.prepare("SELECT ok_at, error FROM job_runs WHERE source = 'lighthouse'").get();
   const okAt = (run?.ok_at as number | null | undefined) ?? null;
   const paused = okAt == null || okAt < now - STALE_RUN_DAYS * DAY_MS ? { ok_at: okAt, error: (run?.error as string | null | undefined) ?? null } : null;
 

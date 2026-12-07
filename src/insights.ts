@@ -1,11 +1,12 @@
-// One daily run: Sentry error counts, Cloudflare visits and GitHub last commits every run,
+// One daily run: Sentry error counts, Lighthouse visits and GitHub last commits every run,
 // PageSpeed scores weekly (failed apps are retried daily).
 // Run at 04:30 by the systemd timer (deploy/vexto-pulse-insights.timer). Secrets come from env.
 import { loadApps } from './config.ts';
 import { openDb } from './db.ts';
 import { failedApps, pagespeedDue, runPagespeed } from './pagespeed.ts';
 import { fetchSentryDaily, sentrySlug } from './sentry.ts';
-import { fetchRequests, fetchVisits, fetchZones, normalHost, zoneFor } from './cloudflare.ts';
+import { fetchRequests, fetchZones, normalHost, zoneFor } from './cloudflare.ts';
+import { getDailyVisits } from './lighthouse.ts';
 import { fetchLastCommit } from './github.ts';
 import { decideDue } from './experiments.ts';
 import { WINDOW_DAYS, recordRun, storeCommit, storeRequests, storeVisits, utcDay } from './usage.ts';
@@ -46,31 +47,30 @@ try {
     }
   }
 
-  // Cloudflare Web Analytics: visits per app for the 28 full UTC days ending yesterday.
-  const cfToken = process.env.CF_API_TOKEN;
-  const cfAccount = process.env.CF_ACCOUNT_ID;
-  if (!cfToken || !cfAccount) {
-    console.log('Cloudflare: skipped (no CF_API_TOKEN or CF_ACCOUNT_ID)');
-  } else {
+  // Lighthouse: visits per app for the 28 full UTC days ending yesterday. It runs on the same Pi, so no secrets.
+  {
+    const from = utcDay(ts - WINDOW_DAYS * 86_400_000), to = utcDay(ts - 86_400_000);
+    const visitApps = apps.filter((a) => !a.requests);
     try {
-      const visits = await fetchVisits(cfToken, cfAccount, utcDay(ts - WINDOW_DAYS * 86_400_000), utcDay(ts - 86_400_000));
+      const visits = await getDailyVisits(from, to, process.env);
       db.exec('BEGIN');
-      const matched = storeVisits(db, apps, visits);
-      recordRun(db, 'cloudflare', ts, null);
+      const matched = storeVisits(db, visitApps, visits, from, to);
+      recordRun(db, 'lighthouse', ts, null);
       db.exec('COMMIT');
-      console.log(`Cloudflare: ${matched} of ${apps.filter((a) => !a.requests).length} apps reporting visits`);
+      console.log(`Lighthouse: ${matched} of ${visitApps.length} apps reporting visits`);
     } catch (err) {
       if (db.isTransaction) db.exec('ROLLBACK');
-      console.log(`Cloudflare: failed: ${message(err)}`);
+      console.log(`Lighthouse: failed: ${message(err)}`);
       try {
-        recordRun(db, 'cloudflare', ts, message(err));
+        recordRun(db, 'lighthouse', ts, message(err));
       } catch (e) {
-        console.log(`Cloudflare: couldn't record the failure: ${message(e)}`);
+        console.log(`Lighthouse: couldn't record the failure: ${message(e)}`);
       }
     }
   }
 
-  // Cloudflare request counts for apps with no Web Analytics by design (Luna). Information only.
+  // Cloudflare request counts for apps with no analytics by design (`requests: true`). Information only.
+  const cfToken = process.env.CF_API_TOKEN;
   const requestApps = apps.filter((a) => a.requests);
   if (cfToken && requestApps.length) {
     try {

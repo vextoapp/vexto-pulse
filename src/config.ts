@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 // repo: the GitHub repository name under vextoapp, for the last-commit date. Optional.
-// requests: no Web Analytics by design; show Cloudflare's request count instead. Optional.
+// requests: no analytics by design; show Cloudflare's request count instead. Optional.
 export type App = { name: string; url: string; category: string; description: string; repo?: string; requests?: true };
 
 export function loadApps(path = process.env.PULSE_APPS ?? 'apps.json'): App[] {
