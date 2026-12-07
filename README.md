@@ -172,7 +172,6 @@ SENTRY_TOKEN=...
 SENTRY_ORG=vexto-apps
 SENTRY_HOST=de.sentry.io
 CF_API_TOKEN=...
-CF_ACCOUNT_ID=...
 GITHUB_TOKEN=...
 ```
 
@@ -183,7 +182,7 @@ GITHUB_TOKEN=...
 
 A missing key or token skips that source; the rest still runs.
 
-**Linking visits and commits.** Visits come from Lighthouse on the same Pi (`GET http://127.0.0.1:3100/api/daily`, or `LIGHTHOUSE_URL`), matched by app name: each app in Lighthouse's `apps.json` names its Pulse app in its `pulse` field. Each night replaces the last 28 days with Lighthouse's numbers; a day Lighthouse doesn't list had no visits. An app Lighthouse doesn't track shows as not reporting and never gets a call. An app with no analytics by design sets `"requests": true` in `apps.json`: it's left out of the visit counts, and the card shows its Cloudflare request count for the same 4 weeks as information only, never a call. Ad blockers hide some visitors, especially tech audiences, so read the numbers as a comparison between apps, not exact counts. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
+**Linking visits and commits.** Visits come from Lighthouse on the same Pi (`GET http://127.0.0.1:3100/api/daily`, or `LIGHTHOUSE_URL`), matched by app name. Lighthouse answers only for days its nightly job has finished; otherwise the read counts as failed and the stored numbers stay: each app in Lighthouse's `apps.json` names its Pulse app in its `pulse` field. Each night replaces the last 28 days with Lighthouse's numbers; a day Lighthouse doesn't list had no visits. An app Lighthouse doesn't track shows as not reporting and never gets a call. An app with no analytics by design sets `"requests": true` in `apps.json`: it's left out of the visit counts, and the card shows its Cloudflare request count for the same 4 weeks as information only, never a call. Ad blockers hide some visitors, especially tech audiences, so read the numbers as a comparison between apps, not exact counts. Commits come from the optional `repo` field in `apps.json`: the repository name under `vextoapp`, for example `"repo": "cashewapp"`. An app without `repo` can still get Grow, but never Keep updating or Retire.
 
 **Linking Sentry projects.** An app links to the Sentry project whose slug is its name in lower case with apostrophes dropped and spaces and other punctuation turned into hyphens: `PageTurn` → `pageturn`, `Lenny's Product Brain` → `lennys-product-brain`. Apps without a match show "not set up".
 
