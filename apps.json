@@ -20,7 +20,7 @@
   { "name": "EclipSend", "url": "https://eclipsend.vexto.app", "category": "Privacy and security", "description": "Send files with a password and an expiry date", "repo": "eclipsend" },
   { "name": "PrivacyNest", "url": "https://privacynest.vexto.app", "category": "Privacy and security", "description": "A directory of tools that protect your privacy" },
   { "name": "PhantomID", "url": "https://phantomid.vexto.app", "category": "Privacy and security", "description": "Throwaway identity details for sign-ups" },
-  { "name": "Switchboard", "url": "https://switchboard.vexto.app", "category": "Utilities", "description": "Convert files and data right in your browser" },
+  { "name": "Switchboard", "url": "https://switchboard.vexto.app", "category": "Utilities", "description": "Convert files and data right in your browser", "repo": "switchboardapp" },
   { "name": "JetLag", "url": "https://jetlag.vexto.app", "category": "Utilities", "description": "An internet speed test without the ads" },
   { "name": "Tiny Text", "url": "https://tinytext.vexto.app", "category": "Utilities", "description": "Tiny text and 34 copy-and-paste Unicode styles", "repo": "tinytext" },
   { "name": "Vexto OS", "url": "https://msyed.vexto.app", "category": "Websites", "description": "Mo's desktop portfolio of AI-native apps", "repo": "msyedos" },
