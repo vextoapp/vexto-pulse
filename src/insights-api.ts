@@ -12,7 +12,7 @@ export type InsightsJson = {
   week: string | null;
   focus: Issue | null;
   steps: { app: string; group: Group; step: string; focus: boolean; notes: string[] }[];
-  rows: InsightRow[];
+  rows: (InsightRow & { repo: string | null })[]; // repo: GitHub repo under vextoapp, null when none is linked
   usage: Usage;
   outages: OutageRow[];
 };
@@ -28,7 +28,7 @@ export function insightsJson(db: DatabaseSync, apps: App[], now = Date.now()): I
     week: key,
     focus: pageFocus(rows, latest),
     steps: nextSteps(rows, latest).map((s) => ({ app: s.row.name, group: s.group, step: s.step, focus: s.focus, notes: s.notes })),
-    rows,
+    rows: rows.map((r) => ({ ...r, repo: apps.find((a) => a.name === r.name)?.repo ?? null })),
     usage,
     outages,
   };

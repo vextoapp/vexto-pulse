@@ -6,7 +6,7 @@ import { insightsJson } from '../src/insights-api.ts';
 
 const NOW = Date.parse('2026-11-26T12:00:00Z');
 const app = (name: string) => ({ name, url: `https://${name.toLowerCase()}.vexto.app`, category: 'Test', description: 'Test app' });
-const apps = [app('A'), app('B')];
+const apps = [{ ...app('A'), repo: 'a-repo' }, app('B')];
 
 const issue = { rule: 1 as const, app: 'B', metric: 'uptime', value: 97, size: 3, text: 'B was down for 3 hours.' };
 const digest: Digest = {
@@ -41,4 +41,9 @@ test('insightsJson uses the newest stored digest for focus', () => {
 test('insightsJson leaves out experiments and offered', () => {
   const out = insightsJson(openDb(':memory:'), apps, NOW);
   assert.ok(!('experiments' in out) && !('offered' in out));
+});
+
+test('insightsJson gives each row its repo, or null when none is linked', () => {
+  const out = insightsJson(openDb(':memory:'), apps, NOW);
+  assert.deepEqual(out.rows.map((r) => r.repo), ['a-repo', null]);
 });
