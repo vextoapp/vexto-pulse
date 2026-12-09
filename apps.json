@@ -13,6 +13,7 @@
   { "name": "Luna", "url": "https://luna.vexto.app", "category": "Everyday life", "description": "Private period and cycle tracking", "repo": "luna" },
   { "name": "Forked", "url": "https://forked.vexto.app", "category": "Everyday life", "description": "Can't decide? Spin for meals, plans and more" },
   { "name": "PageTurn", "url": "https://pageturn.vexto.app", "category": "Everyday life", "description": "Track your reading and your bookshelf", "repo": "PageTurn" },
+  { "name": "Roam", "url": "https://roam.vexto.app", "category": "Everyday life", "description": "Plan a group trip together: itinerary, meals, packing and budget", "repo": "letsroam" },
   { "name": "BusyBee", "url": "https://busybee.vexto.app", "category": "Family", "description": "Tasks, habits and rewards for kids" },
   { "name": "FamilySync", "url": "https://familysync.vexto.app", "category": "Family", "description": "A shared calendar for the whole family", "repo": "FamilySync" },
   { "name": "Cashew", "url": "https://cashew.vexto.app", "category": "Money", "description": "Keep track of your spending", "repo": "cashewapp" },
@@ -26,6 +27,7 @@
   { "name": "Tiny Text", "url": "https://tinytext.vexto.app", "category": "Utilities", "description": "Tiny text and 34 copy-and-paste Unicode styles", "repo": "tinytext" },
   { "name": "Vexto OS", "url": "https://msyed.vexto.app", "category": "Websites", "description": "Mo's desktop portfolio of AI-native apps", "repo": "msyedos" },
   { "name": "Vexto", "url": "https://vexto.app", "category": "Websites", "description": "The studio behind these apps", "repo": "vextoapps" },
+  { "name": "WattsWeekly", "url": "https://wattsweekly.com", "category": "Websites", "description": "Australian solar, battery and energy news", "repo": "wattsweekly" },
   { "name": "Mohammad Syed", "url": "https://mohammadsyed.com", "category": "Websites", "description": "Blog and AI product-management field guides", "repo": "Mohammad-Syed-Blog" },
   { "name": "DevVibe", "url": "https://devvibe.xyz", "category": "Websites", "description": "Hire a dedicated developer team in Vietnam", "repo": "DevVibe" }
 ]
