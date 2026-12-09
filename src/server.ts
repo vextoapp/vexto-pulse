@@ -1,4 +1,4 @@
-// Long-running web server: GET / (status page), GET /api/status (JSON), GET /experiments, /insights (GET, and POST for
+// Long-running web server: GET / (status page), GET /api/status (JSON), GET /api/insights (private JSON), GET /experiments, /insights (GET, and POST for
 // outage notes and experiments) and the static files.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -7,6 +7,7 @@ import { openDb } from './db.ts';
 import { getStatus } from './status.ts';
 import { renderPage } from './render.ts';
 import { getInsights } from './insights-model.ts';
+import { insightsJson } from './insights-api.ts';
 import { renderInsights, type WeekView } from './render-insights.ts';
 import { getStored, listWeeks } from './digest-model.ts';
 import { STATIC } from './static-files.ts';
@@ -75,6 +76,11 @@ const server = createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
       if (req.method === 'HEAD') return res.end();
       return res.end(renderInsights(getInsights(db, apps), weekView(new URL(req.url ?? '/', 'http://localhost').searchParams.get('week'))));
+    }
+    // Private JSON twin of /insights for Mo's agent; Access (service token) guards this exact raw path too.
+    if (path === '/api/insights' && (req.url ?? '').split('?')[0] === '/api/insights') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+      return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(insightsJson(db, apps)));
     }
     send(404, 'text/plain', 'Not found');
   } catch (err) {

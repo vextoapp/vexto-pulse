@@ -1,6 +1,7 @@
 [
   { "name": "Stackmark", "url": "https://stackmark.dev", "category": "Flagship products", "description": "A searchable directory of AI building blocks, organised by the job you need done", "repo": "Stackmark" },
   { "name": "Uswati", "url": "https://uswati.com", "category": "Flagship products", "description": "Islamic learning modules and everyday tools in one place", "repo": "uswati" },
+  { "name": "Trailaroo", "url": "https://trailaroo.com", "category": "Flagship products", "description": "A free, open trail app to find, plan, record and share hikes and rides", "repo": "trailaroo" },
   { "name": "AuraTimer", "url": "https://auratimer.vexto.app", "category": "Productivity and creativity", "description": "A focus timer with ambient sound and rewards", "repo": "auratimer-2489ab40" },
   { "name": "IdeaSpark", "url": "https://ideaspark.vexto.app", "category": "Productivity and creativity", "description": "Capture ideas and turn them into next steps", "repo": "ideaspark" },
   { "name": "NoteSprout", "url": "https://notesprout.vexto.app", "category": "Productivity and creativity", "description": "Speak a note now, find it later", "repo": "notesprout2" },
