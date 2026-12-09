@@ -7,7 +7,7 @@
   { "name": "NoteSprout", "url": "https://notesprout.vexto.app", "category": "Productivity and creativity", "description": "Speak a note now, find it later", "repo": "notesprout2" },
   { "name": "PixelPalette", "url": "https://pixelpalette.vexto.app", "category": "Productivity and creativity", "description": "Pull colour palettes from any image or website" },
   { "name": "Lenny's Product Brain", "url": "https://lennysproductbrain.vexto.app", "category": "Productivity and creativity", "description": "Product questions answered from Lenny Rachitsky's material" },
-  { "name": "Mulch", "url": "https://mulch.vexto.app", "category": "Productivity and creativity", "description": "Connect and refine your ideas in one workspace" },
+  { "name": "Mulch", "url": "https://mulch.vexto.app", "category": "Productivity and creativity", "description": "Capture ideas and work them into action", "repo": "mulch" },
   { "name": "Kata", "url": "https://kata.vexto.app", "category": "Productivity and creativity", "description": "Your day on one screen: prayer, deep work, training and rest", "repo": "Kata" },
   { "name": "Basil", "url": "https://basil.vexto.app", "category": "Everyday life", "description": "Find, save and organise recipes", "repo": "basilrecipes" },
   { "name": "Luna", "url": "https://luna.vexto.app", "category": "Everyday life", "description": "Private period and cycle tracking", "repo": "luna" },
