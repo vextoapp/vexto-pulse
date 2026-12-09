@@ -5,7 +5,7 @@
   { "name": "AuraTimer", "url": "https://auratimer.vexto.app", "category": "Productivity and creativity", "description": "A focus timer with ambient sound and rewards", "repo": "auratimer-2489ab40" },
   { "name": "IdeaSpark", "url": "https://ideaspark.vexto.app", "category": "Productivity and creativity", "description": "Capture ideas and turn them into next steps", "repo": "ideaspark" },
   { "name": "NoteSprout", "url": "https://notesprout.vexto.app", "category": "Productivity and creativity", "description": "Speak a note now, find it later", "repo": "notesprout2" },
-  { "name": "PixelPalette", "url": "https://pixelpalette.vexto.app", "category": "Productivity and creativity", "description": "Pull colour palettes from any image or website" },
+  { "name": "PixelPalette", "url": "https://pixelpalette.vexto.app", "category": "Productivity and creativity", "description": "Pull a colour palette from any photo", "repo": "pixelpalette" },
   { "name": "Lenny's Product Brain", "url": "https://lennysproductbrain.vexto.app", "category": "Productivity and creativity", "description": "Product questions answered from Lenny Rachitsky's material" },
   { "name": "Mulch", "url": "https://mulch.vexto.app", "category": "Productivity and creativity", "description": "Capture ideas and work them into action", "repo": "mulch" },
   { "name": "Kata", "url": "https://kata.vexto.app", "category": "Productivity and creativity", "description": "Your day on one screen: prayer, deep work, training and rest", "repo": "Kata" },
