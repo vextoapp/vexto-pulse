@@ -14,6 +14,7 @@
   { "name": "Forked", "url": "https://forked.vexto.app", "category": "Everyday life", "description": "Can't decide? Spin for meals, plans and more" },
   { "name": "PageTurn", "url": "https://pageturn.vexto.app", "category": "Everyday life", "description": "Track your reading and your bookshelf", "repo": "PageTurn" },
   { "name": "Roam", "url": "https://roam.vexto.app", "category": "Everyday life", "description": "Plan a group trip together: itinerary, meals, packing and budget", "repo": "letsroam" },
+  { "name": "Our Space", "url": "https://ourspace.vexto.app", "category": "Everyday life", "description": "A private home for two", "repo": "ourspacebu" },
   { "name": "BusyBee", "url": "https://busybee.vexto.app", "category": "Family", "description": "Tasks, habits and rewards for kids" },
   { "name": "FamilySync", "url": "https://familysync.vexto.app", "category": "Family", "description": "A shared calendar for the whole family", "repo": "FamilySync" },
   { "name": "Cashew", "url": "https://cashew.vexto.app", "category": "Money", "description": "Keep track of your spending", "repo": "cashewapp" },
