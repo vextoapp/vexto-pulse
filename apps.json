@@ -8,6 +8,7 @@
   { "name": "PixelPalette", "url": "https://pixelpalette.vexto.app", "category": "Productivity and creativity", "description": "Pull a colour palette from any photo", "repo": "pixelpalette" },
   { "name": "Lenny's Product Brain", "url": "https://lennysproductbrain.vexto.app", "category": "Productivity and creativity", "description": "Product questions answered from Lenny Rachitsky's material" },
   { "name": "Mulch", "url": "https://mulch.vexto.app", "category": "Productivity and creativity", "description": "Capture ideas and work them into action", "repo": "mulch" },
+  { "name": "FathomPM", "url": "https://fathom.vexto.app", "category": "Productivity and creativity", "description": "A private memory and AI coach for a product manager", "repo": "fathompm" },
   { "name": "Kata", "url": "https://kata.vexto.app", "category": "Productivity and creativity", "description": "Your day on one screen: prayer, deep work, training and rest", "repo": "Kata" },
   { "name": "Basil", "url": "https://basil.vexto.app", "category": "Everyday life", "description": "Find, save and organise recipes", "repo": "basilrecipes" },
   { "name": "Luna", "url": "https://luna.vexto.app", "category": "Everyday life", "description": "Private period and cycle tracking", "repo": "luna" },
