@@ -32,6 +32,22 @@ test('getJson rejects on 500 without leaking the URL', async () => {
   }
 });
 
+test('getJson keeps the API error message, short and without keys', async () => {
+  const message = `Lighthouse returned error: NO_FCP for https://x.app/?key=secret123 ${'x'.repeat(300)}`;
+  const s = await serve((_req, res) => {
+    res.statusCode = 500;
+    res.end(JSON.stringify({ error: { code: 500, message } }));
+  });
+  try {
+    await assert.rejects(getJson(s.url), (e: Error) =>
+      e.message.startsWith('HTTP 500: Lighthouse returned error: NO_FCP') &&
+      !e.message.includes('secret123') &&
+      e.message.length <= 210);
+  } finally {
+    s.close();
+  }
+});
+
 test('getJson times out', async () => {
   const s = await serve(() => {}); // never responds
   try {

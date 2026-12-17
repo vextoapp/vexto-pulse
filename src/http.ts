@@ -9,6 +9,17 @@ export const getJson = (url: string, headers: Record<string, string> = {}, timeo
 export const postJson = (url: string, body: unknown, headers: Record<string, string> = {}, timeoutMs = 60_000) =>
   requestJson('POST', url, JSON.stringify(body), { 'content-type': 'application/json', ...headers }, timeoutMs);
 
+function apiMessage(body: string): string {
+  let message: unknown;
+  try {
+    message = (JSON.parse(body) as { error?: { message?: unknown } })?.error?.message;
+  } catch {
+    return '';
+  }
+  if (typeof message !== 'string' || !message) return '';
+  return `: ${message.replace(/key=[^&\s"]+/g, 'key=[removed]').slice(0, 200)}`;
+}
+
 function requestJson(
   method: 'GET' | 'POST',
   url: string,
@@ -23,11 +34,13 @@ function requestJson(
       { method, agent: false, timeout: timeoutMs, headers: { 'user-agent': 'VextoPulse/2.0 (+https://status.vexto.app)', ...headers } },
       (res) => {
         const status = res.statusCode ?? 0;
-        if (status < 200 || status >= 300) {
-          res.resume();
-          return reject(new Error(`HTTP ${status}`));
-        }
         const chunks: Buffer[] = [];
+        if (status < 200 || status >= 300) {
+          // Keep the API's own error message (e.g. why Lighthouse failed), short and with keys removed.
+          res.on('data', (c: Buffer) => chunks.length < 4 && chunks.push(c));
+          res.on('end', () => reject(new Error(`HTTP ${status}${apiMessage(Buffer.concat(chunks).toString('utf8'))}`)));
+          return res.on('error', () => reject(new Error(`HTTP ${status}`)));
+        }
         res.on('data', (c: Buffer) => chunks.push(c));
         res.on('end', () => {
           try {

@@ -21,6 +21,6 @@ export async function fetchLastCommit(token: string, repo: string, get = getJson
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     // GitHub answers an empty repository with 409: no commits yet, not a failure.
-    return message === 'HTTP 409' ? { committed_at: null, error: null } : { committed_at: null, error: message };
+    return message.startsWith('HTTP 409') ? { committed_at: null, error: null } : { committed_at: null, error: message };
   }
 }
